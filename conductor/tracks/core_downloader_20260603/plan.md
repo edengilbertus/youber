@@ -18,11 +18,11 @@
     - [x] **Implement Feature:** Function to generate URLs for segments 0 to N.
 - [x] Task: Conductor - User Manual Verification 'Phase 2: Manifest Parsing & Segment Resolution' (Protocol in workflow.md) (d09dca4)
 
-## Phase 3: Concurrent Downloader Core
+## Phase 3: Concurrent Downloader Core [checkpoint: 0890703]
 - [x] Task: Implement segment downloader with worker pool (aaf44f8)
     - [x] **Write Tests:** Mock HTTP downloads and verify file creation.
     - [x] **Implement Feature:** Use goroutines and channels to manage parallel downloads.
 - [x] Task: Implement progress tracking (7138aef)
     - [x] **Write Tests:** Verify progress updates are sent correctly.
     - [x] **Implement Feature:** Basic progress reporting (Charm.sh integration will come in a later track).
-- [ ] Task: Conductor - User Manual Verification 'Phase 3: Concurrent Downloader Core' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 3: Concurrent Downloader Core' (Protocol in workflow.md) (0890703)
