@@ -1,0 +1,19 @@
+# Implementation Plan: FFmpeg Muxing Implementation
+
+## Phase 1: FFmpeg Integration & Basic Muxing
+- [ ] Task: Implement FFmpeg availability check
+    - [ ] **Write Tests:** Verify check returns error if ffmpeg is missing (mocked).
+    - [ ] **Implement Feature:** Function to check `exec.LookPath("ffmpeg")`.
+- [ ] Task: Implement segment concatenation wrapper
+    - [ ] **Write Tests:** Mock ffmpeg execution and verify command arguments.
+    - [ ] **Implement Feature:** Generate a concat list file and run `ffmpeg -f concat`.
+- [ ] Task: Conductor - User Manual Verification 'Phase 1: FFmpeg Integration & Basic Muxing' (Protocol in workflow.md)
+
+## Phase 2: Multi-Stream Muxing & Robustness
+- [ ] Task: Implement audio/video merging
+    - [ ] **Write Tests:** Verify arguments for merging separate tracks.
+    - [ ] **Implement Feature:** Logic to map separate audio and video inputs into one MKV.
+- [ ] Task: Implement muxing error handling & reporting
+    - [ ] **Write Tests:** Verify handling of non-zero FFmpeg exit codes.
+    - [ ] **Implement Feature:** Capture stderr from FFmpeg and report meaningful errors to the user.
+- [ ] Task: Conductor - User Manual Verification 'Phase 2: Multi-Stream Muxing & Robustness' (Protocol in workflow.md)
