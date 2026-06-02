@@ -9,6 +9,7 @@ import (
 type Manifest struct {
 	Sequence int
 	Segments []string
+	IsEnd    bool
 }
 
 func Parse(content string) (*Manifest, error) {
@@ -22,6 +23,8 @@ func Parse(content string) (*Manifest, error) {
 			if err == nil {
 				m.Sequence = seq
 			}
+		} else if strings.HasPrefix(line, "#EXT-X-ENDLIST") {
+			m.IsEnd = true
 		} else if !strings.HasPrefix(line, "#") && strings.TrimSpace(line) != "" {
 			m.Segments = append(m.Segments, line)
 		}
