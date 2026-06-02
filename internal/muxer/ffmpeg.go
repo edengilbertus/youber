@@ -2,11 +2,16 @@ package muxer
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
+	"strings"
 )
 
 // lookupPath is a variable so it can be mocked in tests
 var lookupPath = exec.LookPath
+
+// execCommand is a variable so it can be mocked in tests
+var execCommand = exec.Command
 
 func CheckFFmpeg() error {
 	path, err := lookupPath("ffmpeg")
@@ -14,5 +19,39 @@ func CheckFFmpeg() error {
 		return fmt.Errorf("ffmpeg not found in system path: %w", err)
 	}
 	fmt.Printf("FFmpeg found at: %s\n", path)
+	return nil
+}
+
+func ConcatSegments(segments []string, outputFile string) error {
+	listFile, err := os.CreateTemp("", "youber-concat-*.txt")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(listFile.Name())
+
+	var sb strings.Builder
+	for _, s := range segments {
+		sb.WriteString(fmt.Sprintf("file '%s'\n", s))
+	}
+
+	if _, err := listFile.WriteString(sb.String()); err != nil {
+		return err
+	}
+	listFile.Close()
+
+	args := []string{
+		"-f", "concat",
+		"-safe", "0",
+		"-i", listFile.Name(),
+		"-c", "copy",
+		"-y", // overwrite output
+		outputFile,
+	}
+
+	cmd := execCommand("ffmpeg", args...)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("ffmpeg failed: %w, output: %s", err, string(out))
+	}
+
 	return nil
 }
