@@ -4,3 +4,6 @@ This file tracks all major tracks for the project. Each track has its own detail
 
 ---
 
+- [ ] **Track: Live Edge Tracking & Finalization**
+  *Link: [./tracks/live_edge_tracking_20260603/](./tracks/live_edge_tracking_20260603/)*
+

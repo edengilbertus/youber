@@ -1,0 +1,19 @@
+# Implementation Plan: Live Edge Tracking & Finalization
+
+## Phase 1: Polling Logic & State Management
+- [ ] Task: Implement manifest poller
+    - [ ] **Write Tests:** Mock periodic manifest updates and verify segment discovery.
+    - [ ] **Implement Feature:** Create a poller that fetches the manifest at a configured interval.
+- [ ] Task: Implement segment tracking state
+    - [ ] **Write Tests:** Verify deduplication of already seen/downloaded segments.
+    - [ ] **Implement Feature:** Maintain a set or map of segment IDs to ensure no duplicate downloads.
+- [ ] Task: Conductor - User Manual Verification 'Phase 1: Polling Logic & State Management' (Protocol in workflow.md)
+
+## Phase 2: End-of-Stream & Coordination
+- [ ] Task: Implement end-of-stream detection
+    - [ ] **Write Tests:** Parse a manifest with `#EXT-X-ENDLIST` and verify signal is sent.
+    - [ ] **Implement Feature:** Extend the HLS parser to detect the end-of-stream tag.
+- [ ] Task: Integrate Poller with Downloader
+    - [ ] **Write Tests:** Verify downloader waits for new segments from the poller.
+    - [ ] **Implement Feature:** Connect the poller to the downloader's worker pool using channels.
+- [ ] Task: Conductor - User Manual Verification 'Phase 2: End-of-Stream & Coordination' (Protocol in workflow.md)
