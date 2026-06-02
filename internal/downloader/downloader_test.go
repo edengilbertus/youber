@@ -28,10 +28,19 @@ func TestDownloadSegments(t *testing.T) {
 		server.URL + "/seg2",
 	}
 
+	progressCount := 0
 	d := NewDownloader(2) // 2 workers
+	d.OnProgress = func(id int) {
+		progressCount++
+	}
+
 	err = d.DownloadSegments(urls, tempDir)
 	if err != nil {
 		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	if progressCount != len(urls) {
+		t.Errorf("Expected %d progress updates, got %d", len(urls), progressCount)
 	}
 
 	for i := 0; i < len(urls); i++ {
