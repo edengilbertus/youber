@@ -1,9 +1,9 @@
 # Implementation Plan: Implement Core Stream Resolution and Segment Fetching
 
 ## Phase 1: Project Initialization & Basic Client
-- [ ] Task: Conductor - Setup Go project and modules
-    - [ ] Initialize `go.mod`
-    - [ ] Create basic project structure
+- [x] Task: Conductor - Setup Go project and modules (6b965b5)
+    - [x] Initialize `go.mod`
+    - [x] Create basic project structure
 - [ ] Task: Implement Innertube /player client
     - [ ] **Write Tests:** Mock YouTube API responses for `TVHTML5` client.
     - [ ] **Implement Feature:** Create a client that sends POST requests to `/youtubei/v1/player` with `TVHTML5` payload.
