@@ -1,13 +1,13 @@
 # Implementation Plan: Live Edge Tracking & Finalization
 
-## Phase 1: Polling Logic & State Management
+## Phase 1: Polling Logic & State Management [checkpoint: be4e807]
 - [x] Task: Implement manifest poller (379196b)
     - [x] **Write Tests:** Mock periodic manifest updates and verify segment discovery.
     - [x] **Implement Feature:** Create a poller that fetches the manifest at a configured interval.
 - [x] Task: Implement segment tracking state (379196b)
     - [x] **Write Tests:** Verify deduplication of already seen/downloaded segments.
     - [x] **Implement Feature:** Maintain a set or map of segment IDs to ensure no duplicate downloads.
-- [ ] Task: Conductor - User Manual Verification 'Phase 1: Polling Logic & State Management' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 1: Polling Logic & State Management' (Protocol in workflow.md) (be4e807)
 
 ## Phase 2: End-of-Stream & Coordination
 - [ ] Task: Implement end-of-stream detection
