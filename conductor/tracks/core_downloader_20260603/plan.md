@@ -4,9 +4,9 @@
 - [x] Task: Conductor - Setup Go project and modules (6b965b5)
     - [x] Initialize `go.mod`
     - [x] Create basic project structure
-- [ ] Task: Implement Innertube /player client
-    - [ ] **Write Tests:** Mock YouTube API responses for `TVHTML5` client.
-    - [ ] **Implement Feature:** Create a client that sends POST requests to `/youtubei/v1/player` with `TVHTML5` payload.
+- [x] Task: Implement Innertube /player client (34499e3)
+    - [x] **Write Tests:** Mock YouTube API responses for `TVHTML5` client.
+    - [x] **Implement Feature:** Create a client that sends POST requests to `/youtubei/v1/player` with `TVHTML5` payload.
 - [ ] Task: Conductor - User Manual Verification 'Phase 1: Project Initialization & Basic Client' (Protocol in workflow.md)
 
 ## Phase 2: Manifest Parsing & Segment Resolution
