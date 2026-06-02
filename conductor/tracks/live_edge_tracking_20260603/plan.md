@@ -10,9 +10,9 @@
 - [x] Task: Conductor - User Manual Verification 'Phase 1: Polling Logic & State Management' (Protocol in workflow.md) (be4e807)
 
 ## Phase 2: End-of-Stream & Coordination
-- [ ] Task: Implement end-of-stream detection
-    - [ ] **Write Tests:** Parse a manifest with `#EXT-X-ENDLIST` and verify signal is sent.
-    - [ ] **Implement Feature:** Extend the HLS parser to detect the end-of-stream tag.
+- [x] Task: Implement end-of-stream detection (27d852f)
+    - [x] **Write Tests:** Parse a manifest with `#EXT-X-ENDLIST` and verify signal is sent.
+    - [x] **Implement Feature:** Extend the HLS parser to detect the end-of-stream tag.
 - [ ] Task: Integrate Poller with Downloader
     - [ ] **Write Tests:** Verify downloader waits for new segments from the poller.
     - [ ] **Implement Feature:** Connect the poller to the downloader's worker pool using channels.
