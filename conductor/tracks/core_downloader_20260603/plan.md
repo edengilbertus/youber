@@ -22,7 +22,7 @@
 - [x] Task: Implement segment downloader with worker pool (aaf44f8)
     - [x] **Write Tests:** Mock HTTP downloads and verify file creation.
     - [x] **Implement Feature:** Use goroutines and channels to manage parallel downloads.
-- [ ] Task: Implement progress tracking
-    - [ ] **Write Tests:** Verify progress updates are sent correctly.
-    - [ ] **Implement Feature:** Basic progress reporting (Charm.sh integration will come in a later track).
+- [x] Task: Implement progress tracking (7138aef)
+    - [x] **Write Tests:** Verify progress updates are sent correctly.
+    - [x] **Implement Feature:** Basic progress reporting (Charm.sh integration will come in a later track).
 - [ ] Task: Conductor - User Manual Verification 'Phase 3: Concurrent Downloader Core' (Protocol in workflow.md)
