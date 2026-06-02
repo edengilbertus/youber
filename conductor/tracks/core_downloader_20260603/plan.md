@@ -1,0 +1,28 @@
+# Implementation Plan: Implement Core Stream Resolution and Segment Fetching
+
+## Phase 1: Project Initialization & Basic Client
+- [ ] Task: Conductor - Setup Go project and modules
+    - [ ] Initialize `go.mod`
+    - [ ] Create basic project structure
+- [ ] Task: Implement Innertube /player client
+    - [ ] **Write Tests:** Mock YouTube API responses for `TVHTML5` client.
+    - [ ] **Implement Feature:** Create a client that sends POST requests to `/youtubei/v1/player` with `TVHTML5` payload.
+- [ ] Task: Conductor - User Manual Verification 'Phase 1: Project Initialization & Basic Client' (Protocol in workflow.md)
+
+## Phase 2: Manifest Parsing & Segment Resolution
+- [ ] Task: Implement HLS/DASH manifest parser
+    - [ ] **Write Tests:** Parse sample manifests and verify segment URL extraction.
+    - [ ] **Implement Feature:** Logic to extract `BaseURL` and identify `sq=0`.
+- [ ] Task: Implement segment URL generator
+    - [ ] **Write Tests:** Verify incrementing segment sequence numbers.
+    - [ ] **Implement Feature:** Function to generate URLs for segments 0 to N.
+- [ ] Task: Conductor - User Manual Verification 'Phase 2: Manifest Parsing & Segment Resolution' (Protocol in workflow.md)
+
+## Phase 3: Concurrent Downloader Core
+- [ ] Task: Implement segment downloader with worker pool
+    - [ ] **Write Tests:** Mock HTTP downloads and verify file creation.
+    - [ ] **Implement Feature:** Use goroutines and channels to manage parallel downloads.
+- [ ] Task: Implement progress tracking
+    - [ ] **Write Tests:** Verify progress updates are sent correctly.
+    - [ ] **Implement Feature:** Basic progress reporting (Charm.sh integration will come in a later track).
+- [ ] Task: Conductor - User Manual Verification 'Phase 3: Concurrent Downloader Core' (Protocol in workflow.md)
