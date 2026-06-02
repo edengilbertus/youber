@@ -9,14 +9,14 @@
     - [x] **Implement Feature:** Create a client that sends POST requests to `/youtubei/v1/player` with `TVHTML5` payload.
 - [x] Task: Conductor - User Manual Verification 'Phase 1: Project Initialization & Basic Client' (Protocol in workflow.md) (cea5df7)
 
-## Phase 2: Manifest Parsing & Segment Resolution
+## Phase 2: Manifest Parsing & Segment Resolution [checkpoint: d09dca4]
 - [x] Task: Implement HLS/DASH manifest parser (22191ef)
     - [x] **Write Tests:** Parse sample manifests and verify segment URL extraction.
     - [x] **Implement Feature:** Logic to extract `BaseURL` and identify `sq=0`.
 - [x] Task: Implement segment URL generator (3fde0a2)
     - [x] **Write Tests:** Verify incrementing segment sequence numbers.
     - [x] **Implement Feature:** Function to generate URLs for segments 0 to N.
-- [ ] Task: Conductor - User Manual Verification 'Phase 2: Manifest Parsing & Segment Resolution' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 2: Manifest Parsing & Segment Resolution' (Protocol in workflow.md) (d09dca4)
 
 ## Phase 3: Concurrent Downloader Core
 - [ ] Task: Implement segment downloader with worker pool
