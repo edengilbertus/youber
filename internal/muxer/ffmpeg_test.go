@@ -46,7 +46,7 @@ func TestConcatSegments(t *testing.T) {
 	var lastArgs []string
 	execCommand = func(name string, arg ...string) *exec.Cmd {
 		lastArgs = append([]string{name}, arg...)
-		return exec.Command("true") // just return a command that succeeds
+		return exec.Command("true")
 	}
 	defer func() { execCommand = exec.Command }()
 
@@ -55,8 +55,6 @@ func TestConcatSegments(t *testing.T) {
 		t.Fatalf("Expected no error, got %v", err)
 	}
 
-	// Verify ffmpeg arguments
-	// Expected: ffmpeg -f concat -safe 0 -i <listfile> -c copy <output>
 	foundConcat := false
 	for _, arg := range lastArgs {
 		if arg == "concat" {
@@ -66,5 +64,38 @@ func TestConcatSegments(t *testing.T) {
 	}
 	if !foundConcat {
 		t.Errorf("Expected ffmpeg concat command, got %v", lastArgs)
+	}
+}
+
+func TestMergeStreams(t *testing.T) {
+	videoFile := "/path/to/video.ts"
+	audioFile := "/path/to/audio.m4a"
+	outputFile := "/path/to/output.mkv"
+
+	// Mock execCommand
+	var lastArgs []string
+	execCommand = func(name string, arg ...string) *exec.Cmd {
+		lastArgs = append([]string{name}, arg...)
+		return exec.Command("true")
+	}
+	defer func() { execCommand = exec.Command }()
+
+	err := MergeStreams(videoFile, audioFile, outputFile)
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	hasVideo := false
+	hasAudio := false
+	for _, arg := range lastArgs {
+		if arg == videoFile {
+			hasVideo = true
+		}
+		if arg == audioFile {
+			hasAudio = true
+		}
+	}
+	if !hasVideo || !hasAudio {
+		t.Errorf("Expected both input files in ffmpeg command, got %v", lastArgs)
 	}
 }

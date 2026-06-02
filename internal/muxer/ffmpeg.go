@@ -55,3 +55,20 @@ func ConcatSegments(segments []string, outputFile string) error {
 
 	return nil
 }
+
+func MergeStreams(videoFile, audioFile, outputFile string) error {
+	args := []string{
+		"-i", videoFile,
+		"-i", audioFile,
+		"-c", "copy",
+		"-y",
+		outputFile,
+	}
+
+	cmd := execCommand("ffmpeg", args...)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("ffmpeg failed: %w, output: %s", err, string(out))
+	}
+
+	return nil
+}
