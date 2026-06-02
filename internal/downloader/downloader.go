@@ -1,6 +1,7 @@
 package downloader
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/http"
@@ -20,36 +21,46 @@ func NewDownloader(workers int) *Downloader {
 	}
 }
 
-func (d *Downloader) DownloadSegments(urls []string, outputDir string) error {
-	var wg sync.WaitGroup
-	urlChan := make(chan struct {
-		id  int
-		url string
-	}, len(urls))
-	errChan := make(chan error, len(urls))
+type Segment struct {
+	ID  int
+	URL string
+}
 
-	// Start workers
+func (d *Downloader) DownloadSegments(urls []string, outputDir string) error {
+	segments := make(chan Segment, len(urls))
+	for i, url := range urls {
+		segments <- Segment{ID: i, URL: url}
+	}
+	close(segments)
+	return d.DownloadStream(context.Background(), segments, outputDir)
+}
+
+func (d *Downloader) DownloadStream(ctx context.Context, segments <-chan Segment, outputDir string) error {
+	var wg sync.WaitGroup
+	errChan := make(chan error, d.Workers)
+
 	for i := 0; i < d.Workers; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for item := range urlChan {
-				err := d.downloadSegment(item.url, outputDir, item.id)
-				if err != nil {
-					errChan <- err
+			for {
+				select {
+				case <-ctx.Done():
+					return
+				case s, ok := <-segments:
+					if !ok {
+						return
+					}
+					if err := d.downloadSegment(ctx, s.URL, outputDir, s.ID); err != nil {
+						select {
+						case errChan <- err:
+						default:
+						}
+					}
 				}
 			}
 		}()
 	}
-
-	// Send URLs
-	for i, url := range urls {
-		urlChan <- struct {
-			id  int
-			url string
-		}{i, url}
-	}
-	close(urlChan)
 
 	wg.Wait()
 	close(errChan)
@@ -57,12 +68,16 @@ func (d *Downloader) DownloadSegments(urls []string, outputDir string) error {
 	if len(errChan) > 0 {
 		return <-errChan
 	}
-
-	return nil
+	return ctx.Err()
 }
 
-func (d *Downloader) downloadSegment(url, outputDir string, id int) error {
-	resp, err := http.Get(url)
+func (d *Downloader) downloadSegment(ctx context.Context, url, outputDir string, id int) error {
+	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+	if err != nil {
+		return err
+	}
+
+	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		return err
 	}
