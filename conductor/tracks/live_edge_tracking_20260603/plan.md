@@ -16,4 +16,4 @@
 - [x] Task: Integrate Poller with Downloader (5a2da0c)
     - [x] **Write Tests:** Verify downloader waits for new segments from the poller.
     - [x] **Implement Feature:** Connect the poller to the downloader's worker pool using channels.
-- [ ] Task: Conductor - User Manual Verification 'Phase 2: End-of-Stream & Coordination' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 2: End-of-Stream & Coordination' (Protocol in workflow.md) (1c9368c)
