@@ -19,9 +19,9 @@
 - [x] Task: Conductor - User Manual Verification 'Phase 2: Manifest Parsing & Segment Resolution' (Protocol in workflow.md) (d09dca4)
 
 ## Phase 3: Concurrent Downloader Core
-- [ ] Task: Implement segment downloader with worker pool
-    - [ ] **Write Tests:** Mock HTTP downloads and verify file creation.
-    - [ ] **Implement Feature:** Use goroutines and channels to manage parallel downloads.
+- [x] Task: Implement segment downloader with worker pool (aaf44f8)
+    - [x] **Write Tests:** Mock HTTP downloads and verify file creation.
+    - [x] **Implement Feature:** Use goroutines and channels to manage parallel downloads.
 - [ ] Task: Implement progress tracking
     - [ ] **Write Tests:** Verify progress updates are sent correctly.
     - [ ] **Implement Feature:** Basic progress reporting (Charm.sh integration will come in a later track).
