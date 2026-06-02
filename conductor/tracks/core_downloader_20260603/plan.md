@@ -13,9 +13,9 @@
 - [x] Task: Implement HLS/DASH manifest parser (22191ef)
     - [x] **Write Tests:** Parse sample manifests and verify segment URL extraction.
     - [x] **Implement Feature:** Logic to extract `BaseURL` and identify `sq=0`.
-- [ ] Task: Implement segment URL generator
-    - [ ] **Write Tests:** Verify incrementing segment sequence numbers.
-    - [ ] **Implement Feature:** Function to generate URLs for segments 0 to N.
+- [x] Task: Implement segment URL generator (3fde0a2)
+    - [x] **Write Tests:** Verify incrementing segment sequence numbers.
+    - [x] **Implement Feature:** Function to generate URLs for segments 0 to N.
 - [ ] Task: Conductor - User Manual Verification 'Phase 2: Manifest Parsing & Segment Resolution' (Protocol in workflow.md)
 
 ## Phase 3: Concurrent Downloader Core
