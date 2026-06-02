@@ -1,0 +1,80 @@
+package client
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+)
+
+const (
+	InnertubeAPIURL = "https://www.youtube.com"
+	TVHTML5ClientName = "TVHTML5"
+	TVHTML5ClientVersion = "7.20240717.17.00"
+)
+
+type PlayerClient struct {
+	BaseURL string
+	HTTPClient *http.Client
+}
+
+type PlayerResponse struct {
+	PlayabilityStatus struct {
+		Status string `json:"status"`
+	} `json:"playabilityStatus"`
+	StreamingData struct {
+		HlsManifestUrl string `json:"hlsManifestUrl"`
+	} `json:"streamingData"`
+}
+
+func NewPlayerClient(baseURL string) *PlayerClient {
+	if baseURL == "" {
+		baseURL = InnertubeAPIURL
+	}
+	return &PlayerClient{
+		BaseURL: baseURL,
+		HTTPClient: &http.Client{},
+	}
+}
+
+func (c *PlayerClient) GetPlayerResponse(videoID string) (*PlayerResponse, error) {
+	url := fmt.Sprintf("%s/youtubei/v1/player", c.BaseURL)
+	
+	payload := map[string]interface{}{
+		"context": map[string]interface{}{
+			"client": map[string]interface{}{
+				"clientName": TVHTML5ClientName,
+				"clientVersion": TVHTML5ClientVersion,
+			},
+		},
+		"videoId": videoID,
+	}
+
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest("POST", url, bytes.NewBuffer(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := c.HTTPClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("YouTube API returned status %d", resp.StatusCode)
+	}
+
+	var playerResp PlayerResponse
+	if err := json.NewDecoder(resp.Body).Decode(&playerResp); err != nil {
+		return nil, err
+	}
+
+	return &playerResp, nil
+}
