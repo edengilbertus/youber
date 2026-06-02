@@ -4,9 +4,9 @@
 - [x] Task: Implement FFmpeg availability check (4c4ca27)
     - [x] **Write Tests:** Verify check returns error if ffmpeg is missing (mocked).
     - [x] **Implement Feature:** Function to check `exec.LookPath("ffmpeg")`.
-- [ ] Task: Implement segment concatenation wrapper
-    - [ ] **Write Tests:** Mock ffmpeg execution and verify command arguments.
-    - [ ] **Implement Feature:** Generate a concat list file and run `ffmpeg -f concat`.
+- [x] Task: Implement segment concatenation wrapper (d2d22fb)
+    - [x] **Write Tests:** Mock ffmpeg execution and verify command arguments.
+    - [x] **Implement Feature:** Generate a concat list file and run `ffmpeg -f concat`.
 - [ ] Task: Conductor - User Manual Verification 'Phase 1: FFmpeg Integration & Basic Muxing' (Protocol in workflow.md)
 
 ## Phase 2: Multi-Stream Muxing & Robustness
