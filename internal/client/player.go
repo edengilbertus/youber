@@ -57,6 +57,10 @@ func NewPlayerClient(baseURL string) *PlayerClient {
 	}
 }
 
+type InnertubeClient interface {
+	GetPlayerResponse(ctx context.Context, videoID string) (*PlayerResponse, error)
+}
+
 func (c *PlayerClient) GetPlayerResponse(ctx context.Context, videoID string) (*PlayerResponse, error) {
 	url := fmt.Sprintf("%s/youtubei/v1/player", c.BaseURL)
 	

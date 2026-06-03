@@ -13,10 +13,14 @@ import (
 	"github.com/edengilbert/youber/internal/muxer"
 )
 
-type Coordinator struct{}
+type Coordinator struct {
+	Player client.InnertubeClient
+}
 
 func NewCoordinator() *Coordinator {
-	return &Coordinator{}
+	return &Coordinator{
+		Player: client.NewPlayerClient(""),
+	}
 }
 
 func (c *Coordinator) setupWorkspace() (string, error) {
@@ -47,16 +51,34 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 	}
 	defer c.cleanup(tempDir)
 
-	// 3. Resolve URL (Innertube client)
+	// 3. Resolve URL
 	videoID, err := client.ExtractVideoID(url)
 	if err != nil {
 		return err
 	}
 
-	player := client.NewPlayerClient("")
-	resp, err := player.GetPlayerResponse(ctx, videoID)
-	if err != nil {
-		return fmt.Errorf("failed to get player response: %w", err)
+	var resp *client.PlayerResponse
+	for {
+		resp, err = c.Player.GetPlayerResponse(ctx, videoID)
+		if err != nil {
+			return fmt.Errorf("failed to get player response: %w", err)
+		}
+
+		if resp.PlayabilityStatus.Status == "OK" {
+			break
+		}
+
+		if resp.PlayabilityStatus.Status == "LIVE_STREAM_OFFLINE" {
+			fmt.Printf("Stream is offline: %s. Waiting...\n", resp.PlayabilityStatus.Reason)
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(30 * time.Second):
+				continue
+			}
+		}
+
+		return fmt.Errorf("stream is not playable: %s (%s)", resp.PlayabilityStatus.Status, resp.PlayabilityStatus.Reason)
 	}
 
 	var selectedFormat client.Format
