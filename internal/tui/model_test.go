@@ -1,13 +1,13 @@
 package tui
 
 import (
-	"testing"
 	tea "github.com/charmbracelet/bubbletea"
+	"testing"
 )
 
 func TestModelStateTransitions(t *testing.T) {
 	m := NewModel()
-	
+
 	if m.state != StateInitializing {
 		t.Errorf("Expected initial state to be StateInitializing, got %v", m.state)
 	}
@@ -30,7 +30,7 @@ func TestModelStateTransitions(t *testing.T) {
 	if m.state != StateMuxing {
 		t.Errorf("Expected state to be StateMuxing, got %v", m.state)
 	}
-	
+
 	next, _ = m.Update(StateMsg(StateDone))
 	m = next.(Model)
 	if m.state != StateDone {
