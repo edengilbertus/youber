@@ -14,12 +14,16 @@ import (
 )
 
 type Coordinator struct {
-	Player client.InnertubeClient
+	Player        client.InnertubeClient
+	PollInterval  time.Duration
+	RetryInterval time.Duration
 }
 
 func NewCoordinator() *Coordinator {
 	return &Coordinator{
-		Player: client.NewPlayerClient(""),
+		Player:        client.NewPlayerClient(""),
+		PollInterval:  30 * time.Second,
+		RetryInterval: 10 * time.Second,
 	}
 }
 
@@ -61,7 +65,13 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 	for {
 		resp, err = c.Player.GetPlayerResponse(ctx, videoID)
 		if err != nil {
-			return fmt.Errorf("failed to get player response: %w", err)
+			fmt.Fprintf(os.Stderr, "Network error: %v. Retrying in %v...\n", err, c.RetryInterval)
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(c.RetryInterval):
+				continue
+			}
 		}
 
 		if resp.PlayabilityStatus.Status == "OK" {
@@ -73,7 +83,7 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 			select {
 			case <-ctx.Done():
 				return ctx.Err()
-			case <-time.After(30 * time.Second):
+			case <-time.After(c.PollInterval):
 				continue
 			}
 		}

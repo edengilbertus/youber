@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"testing"
 	"time"
@@ -26,6 +27,10 @@ func (m *mockPlayer) GetPlayerResponse(ctx context.Context, videoID string) (*cl
 		return m.responses[len(m.responses)-1], nil
 	}
 	resp := m.responses[m.index]
+	if resp == nil {
+		m.index++
+		return nil, fmt.Errorf("transient network error")
+	}
 	m.index++
 	return resp, nil
 }
@@ -83,33 +88,82 @@ func TestCoordinator_WaitingLoop(t *testing.T) {
 
 	c := NewCoordinator()
 	c.Player = mock
-	
-	// We need to use a shorter interval for testing or just mock time.After.
-	// For now, I'll just check if it enters the loop.
-	// Actually, the 30s delay is hardcoded. I should probably make it configurable.
+	c.PollInterval = 1 * time.Millisecond
 	
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	// Use a dummy URL that won't fail ExtractVideoID
 	url := "https://youtube.com/watch?v=scheduled"
 	
-	// We'll run in a goroutine and cancel after it hits the first response
-	done := make(chan error)
-	go func() {
-		done <- c.Coordinate(ctx, url, "output.mkv", "")
-	}()
-
-	// Wait a bit for it to poll the first response
-	time.Sleep(100 * time.Millisecond)
-	cancel() // Interrupt the 30s wait
-
-	err := <-done
-	if err != nil && err != context.Canceled {
-		t.Errorf("Expected context.Canceled, got %v", err)
+	// We'll run and it should complete fast since PollInterval is 1ms
+	err := c.Coordinate(ctx, url, "output.mkv", "")
+	if err != nil {
+		t.Errorf("Expected coordinator to complete, got %v", err)
 	}
 
-	if mock.index == 0 {
-		t.Error("Expected coordinator to poll at least once")
+	if mock.index != 2 {
+		t.Errorf("Expected 2 polls, got %d", mock.index)
+	}
+}
+
+func TestCoordinator_ErrorResilience(t *testing.T) {
+	mock := &mockPlayer{
+		responses: []*client.PlayerResponse{
+			nil, // Error
+			{
+				PlayabilityStatus: struct {
+					Status string `json:"status"`
+					Reason string `json:"reason"`
+				}{
+					Status: "OK",
+				},
+				StreamingData: struct {
+					HlsManifestUrl  string          `json:"hlsManifestUrl"`
+					AdaptiveFormats []client.Format `json:"adaptiveFormats"`
+				}{
+					HlsManifestUrl: "http://example.com/live.m3u8",
+				},
+			},
+		},
+	}
+
+	c := NewCoordinator()
+	c.Player = mock
+	c.RetryInterval = 1 * time.Millisecond
+	
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+
+	err := c.Coordinate(ctx, "https://youtube.com/watch?v=resilient", "output.mkv", "")
+	if err != nil {
+		t.Errorf("Expected coordinator to recover from error, got %v", err)
+	}
+
+	if mock.index != 2 {
+		t.Errorf("Expected 2 polls, got %d", mock.index)
+	}
+}
+
+func TestCoordinator_TerminalStatus(t *testing.T) {
+	mock := &mockPlayer{
+		responses: []*client.PlayerResponse{
+			{
+				PlayabilityStatus: struct {
+					Status string `json:"status"`
+					Reason string `json:"reason"`
+				}{
+					Status: "ERROR",
+					Reason: "This video is private",
+				},
+			},
+		},
+	}
+
+	c := NewCoordinator()
+	c.Player = mock
+	
+	err := c.Coordinate(context.Background(), "https://youtube.com/watch?v=terminal", "output.mkv", "")
+	if err == nil {
+		t.Error("Expected error for terminal status, got nil")
 	}
 }
