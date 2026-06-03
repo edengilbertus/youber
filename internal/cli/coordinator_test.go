@@ -118,7 +118,7 @@ func TestCoordinator_WaitingLoop(t *testing.T) {
 	c.SkipDownload = true
 	c.PollInterval = 1 * time.Millisecond
 	
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 
 	url := "https://youtube.com/watch?v=scheduled"
@@ -160,7 +160,7 @@ func TestCoordinator_ErrorResilience(t *testing.T) {
 	c.SkipDownload = true
 	c.RetryInterval = 1 * time.Millisecond
 	
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 
 	err := c.Coordinate(ctx, "https://youtube.com/watch?v=resilient", "output.mkv", "")
@@ -195,5 +195,51 @@ func TestCoordinator_TerminalStatus(t *testing.T) {
 	err := c.Coordinate(context.Background(), "https://youtube.com/watch?v=terminal", "output.mkv", "")
 	if err == nil {
 		t.Error("Expected error for terminal status, got nil")
+	}
+}
+
+func TestCoordinator_DownloadSync(t *testing.T) {
+	mock := &mockPlayer{
+		responses: []*client.PlayerResponse{
+			{
+				PlayabilityStatus: struct {
+					Status string `json:"status"`
+					Reason string `json:"reason"`
+				}{
+					Status: "OK",
+				},
+				StreamingData: struct {
+					HlsManifestUrl  string          `json:"hlsManifestUrl"`
+					AdaptiveFormats []client.Format `json:"adaptiveFormats"`
+				}{
+					HlsManifestUrl: "http://example.com/live.m3u8",
+				},
+			},
+		},
+	}
+
+	c := NewCoordinator()
+	c.Player = mock
+	c.SkipDownload = true
+
+	ctx, cancel := context.WithCancel(context.Background())
+	
+	done := make(chan error)
+	go func() {
+		// This should block
+		done <- c.Coordinate(ctx, "https://youtube.com/watch?v=sync", "output.mkv", "")
+	}()
+
+	select {
+	case <-done:
+		t.Error("Coordinator returned immediately, expected it to wait for context cancellation or stream end")
+		cancel()
+	case <-time.After(50 * time.Millisecond):
+		// It blocked correctly. Now cancel.
+		cancel()
+		err := <-done
+		if err != nil && err != context.Canceled {
+			t.Errorf("Expected context.Canceled or nil, got %v", err)
+		}
 	}
 }
