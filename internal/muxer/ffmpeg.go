@@ -32,7 +32,6 @@ func CheckFFmpeg() error {
 	if err != nil {
 		return fmt.Errorf("ffmpeg not found in system path: %w", err)
 	}
-	fmt.Printf("FFmpeg found at: %s\n", path)
 	return nil
 }
 
