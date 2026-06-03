@@ -73,7 +73,7 @@ func NewDASHPoller(baseURL string, startSeq int, interval time.Duration, onUpdat
 		OnUpdate:   onUpdate,
 		client:     &http.Client{Timeout: 10 * time.Second},
 		currentSeq: startSeq,
-		maxMisses:  5,
+		maxMisses:  60, // Wait up to 2 minutes (60 * 2s interval) at the live edge before giving up
 		done:       make(chan struct{}),
 	}
 }
