@@ -1,0 +1,19 @@
+# Implementation Plan: Full Orchestration & Muxing
+
+## Phase 1: Workspace Management Updates
+- [ ] Task: Update workspace creation and cleanup logic
+    - [ ] **Write Tests:** Verify temp dir is created in the current directory and cleanup is conditional based on success flags.
+    - [ ] **Implement Feature:** Modify `setupWorkspace` to use `./youber-tmp-*` and update `Coordinate` to only `cleanup` if no muxing error occurred.
+- [ ] Task: Conductor - User Manual Verification 'Phase 1: Workspace Management Updates' (Protocol in workflow.md)
+
+## Phase 2: Download Synchronization
+- [ ] Task: Synchronize Coordinator with Poller and Context
+    - [ ] **Write Tests:** Mock EOF and Context Cancellation, verifying the coordinator waits and then proceeds to the next steps.
+    - [ ] **Implement Feature:** Update `Coordinate` to wait for a signal from the Poller (indicating stream end) or `ctx.Done()`.
+- [ ] Task: Conductor - User Manual Verification 'Phase 2: Download Synchronization' (Protocol in workflow.md)
+
+## Phase 3: Final Muxing Execution
+- [ ] Task: Trigger FFmpeg muxing upon completion
+    - [ ] **Write Tests:** Mock `muxer.ConcatSegments` to verify it is called with the correct list of files after synchronization.
+    - [ ] **Implement Feature:** Add a call to `muxer.ConcatSegments` in `Coordinate` after the download wait block, passing the collected segment list.
+- [ ] Task: Conductor - User Manual Verification 'Phase 3: Final Muxing Execution' (Protocol in workflow.md)
