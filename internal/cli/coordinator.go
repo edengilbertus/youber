@@ -208,6 +208,38 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 		}
 	}
 
+	if !resp.VideoDetails.IsLive {
+		sendState(tui.StateDownloading)
+		logf("Downloading and merging VOD…\n")
+		
+		metadata := map[string]string{
+			"title":       resp.VideoDetails.Title,
+			"artist":      resp.VideoDetails.Author,
+			"description": resp.VideoDetails.ShortDescription,
+		}
+		
+		var err error
+		if isDASH {
+			err = muxer.MergeStreams(dashVideoBaseURL, dashAudioBaseURL, outputFile, metadata)
+		} else {
+			// Single file download via ffmpeg copy
+			err = muxer.MergeStreams(manifestURL, manifestURL, outputFile, metadata) // Audio and Video are same file
+		}
+		
+		if err != nil {
+			return fmt.Errorf("failed to download VOD: %w", err)
+		}
+		
+		sendState(tui.StateDone)
+		sendStatus(fmt.Sprintf("Saved → %s", outputFile))
+		if prog != nil {
+			time.Sleep(500 * time.Millisecond)
+		}
+		logf("Saved to %s\n", outputFile)
+		success = true
+		return nil
+	}
+
 	var (
 		mu                sync.Mutex
 		videoSegmentsList []string
