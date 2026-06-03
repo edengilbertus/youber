@@ -4,5 +4,5 @@ This file tracks all major tracks for the project. Each track has its own detail
 
 ---
 
-- [ ] **Track: Quality Selection**
+- [x] **Track: Quality Selection**
   *Link: [./tracks/quality_selection_20260603/](./tracks/quality_selection_20260603/)*
