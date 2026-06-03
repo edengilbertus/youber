@@ -446,17 +446,30 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 	logf("Muxing segments…\n")
 
 	mu.Lock()
-	var vList []string
-	for _, s := range videoSegmentsList {
-		if _, err := os.Stat(s); err == nil {
-			vList = append(vList, s)
-		}
-	}
-	var aList []string
+	// Build the final lists, ensuring symmetric dropping.
+	// If a video segment failed to download, we MUST also drop the corresponding audio segment
+	// (and vice versa). Otherwise, one track becomes shorter and desyncs the entire video.
+	var vList, aList []string
 	if isDASH {
-		for _, s := range audioSegmentsList {
+		for i := 0; i < len(videoSegmentsList) && i < len(audioSegmentsList); i++ {
+			vFile := videoSegmentsList[i]
+			aFile := audioSegmentsList[i]
+			
+			_, vErr := os.Stat(vFile)
+			_, aErr := os.Stat(aFile)
+			
+			// Only include the segment if BOTH video and audio successfully downloaded
+			if vErr == nil && aErr == nil {
+				vList = append(vList, vFile)
+				aList = append(aList, aFile)
+			} else {
+				logf("Dropped segment pair %d due to missing file (video: %v, audio: %v)\n", i, vErr == nil, aErr == nil)
+			}
+		}
+	} else {
+		for _, s := range videoSegmentsList {
 			if _, err := os.Stat(s); err == nil {
-				aList = append(aList, s)
+				vList = append(vList, s)
 			}
 		}
 	}
