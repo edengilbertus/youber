@@ -14,3 +14,6 @@
     - [ ] **Write Tests:** Mock transient network errors and verify retry logic. Mock a 'cancelled' status and verify graceful exit.
     - [ ] **Implement Feature:** Add retry backoff for network errors and check for terminal statuses in the polling loop.
 - [x] Task: Conductor - User Manual Verification 'Phase 2: Waiting Loop & Orchestration' (Protocol in workflow.md) 2199959
+
+## Phase: Review Fixes
+- [x] Task: Apply review suggestions 427253d
