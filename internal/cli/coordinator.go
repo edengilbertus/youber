@@ -30,18 +30,22 @@ func NewCoordinator() *Coordinator {
 }
 
 func (c *Coordinator) setupWorkspace() (string, error) {
-	tempDir, err := os.MkdirTemp("", "youber-*")
+	tempDir, err := os.MkdirTemp(".", "youber-tmp-*")
 	if err != nil {
-		return "", fmt.Errorf("failed to create temp dir: %w", err)
+		return "", fmt.Errorf("failed to create temp dir in current directory: %w", err)
 	}
 	return tempDir, nil
 }
 
-func (c *Coordinator) cleanup(tempDir string) error {
+func (c *Coordinator) cleanup(tempDir string, success bool) error {
 	if tempDir == "" {
 		return nil
 	}
-	return os.RemoveAll(tempDir)
+	if success {
+		return os.RemoveAll(tempDir)
+	}
+	fmt.Printf("Muxing failed or incomplete. Temporary files preserved at: %s\n", tempDir)
+	return nil
 }
 
 func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile string, preferredQuality string) error {
@@ -55,7 +59,10 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 	if err != nil {
 		return err
 	}
-	defer c.cleanup(tempDir)
+	success := false
+	defer func() {
+		_ = c.cleanup(tempDir, success)
+	}()
 
 	// 3. Resolve URL
 	videoID, err := client.ExtractVideoID(url)

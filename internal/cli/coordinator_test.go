@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -43,18 +44,44 @@ func TestCoordinator_Cleanup(t *testing.T) {
 		t.Fatalf("Failed to setup workspace: %v", err)
 	}
 
+	// Verify tempDir is in current directory (i.e. starts with youber-tmp-)
+	if tempDir == "" || filepath.Base(tempDir)[:11] != "youber-tmp-" {
+		t.Errorf("Temp dir %s does not match expected prefix", tempDir)
+	}
+
 	if _, err := os.Stat(tempDir); os.IsNotExist(err) {
 		t.Errorf("Temp dir was not created: %s", tempDir)
 	}
 
-	err = c.cleanup(tempDir)
+	err = c.cleanup(tempDir, true) // Success = true, should delete
 	if err != nil {
 		t.Fatalf("Failed to cleanup workspace: %v", err)
 	}
 
 	if _, err := os.Stat(tempDir); !os.IsNotExist(err) {
-		t.Errorf("Temp dir still exists after cleanup: %s", tempDir)
+		t.Errorf("Temp dir still exists after successful cleanup: %s", tempDir)
 	}
+}
+
+func TestCoordinator_Cleanup_Conditional(t *testing.T) {
+	c := NewCoordinator()
+	
+	tempDir, err := c.setupWorkspace()
+	if err != nil {
+		t.Fatalf("Failed to setup workspace: %v", err)
+	}
+
+	err = c.cleanup(tempDir, false) // Success = false, should keep
+	if err != nil {
+		t.Fatalf("Failed to cleanup workspace: %v", err)
+	}
+
+	if _, err := os.Stat(tempDir); os.IsNotExist(err) {
+		t.Errorf("Temp dir was deleted after failed cleanup: %s", tempDir)
+	}
+
+	// Clean it up for real
+	os.RemoveAll(tempDir)
 }
 
 func TestCoordinator_WaitingLoop(t *testing.T) {
