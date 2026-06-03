@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
+	"strings"
 )
 
 const (
@@ -77,4 +79,26 @@ func (c *PlayerClient) GetPlayerResponse(videoID string) (*PlayerResponse, error
 	}
 
 	return &playerResp, nil
+}
+
+func ExtractVideoID(rawURL string) (string, error) {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return "", err
+	}
+
+	if u.Host == "youtu.be" {
+		return strings.TrimPrefix(u.Path, "/"), nil
+	}
+
+	if u.Host == "www.youtube.com" || u.Host == "youtube.com" {
+		if u.Path == "/watch" {
+			return u.Query().Get("v"), nil
+		}
+		if strings.HasPrefix(u.Path, "/live/") {
+			return strings.TrimPrefix(u.Path, "/live/"), nil
+		}
+	}
+
+	return "", fmt.Errorf("could not extract video ID from URL: %s", rawURL)
 }

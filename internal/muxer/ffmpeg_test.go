@@ -8,10 +8,10 @@ import (
 
 func TestCheckFFmpeg(t *testing.T) {
 	// Success case
-	oldLookup := lookupPath
-	defer func() { lookupPath = oldLookup }()
+	oldLookup := LookupPath
+	defer func() { LookupPath = oldLookup }()
 
-	lookupPath = func(file string) (string, error) {
+	LookupPath = func(file string) (string, error) {
 		return "/usr/bin/ffmpeg", nil
 	}
 
@@ -22,10 +22,10 @@ func TestCheckFFmpeg(t *testing.T) {
 }
 
 func TestCheckFFmpeg_Error(t *testing.T) {
-	oldLookup := lookupPath
-	defer func() { lookupPath = oldLookup }()
+	oldLookup := LookupPath
+	defer func() { LookupPath = oldLookup }()
 
-	lookupPath = func(file string) (string, error) {
+	LookupPath = func(file string) (string, error) {
 		return "", errors.New("not found")
 	}
 
@@ -44,11 +44,11 @@ func TestConcatSegments(t *testing.T) {
 
 	// Mock execCommand
 	var lastArgs []string
-	execCommand = func(name string, arg ...string) *exec.Cmd {
+	ExecCommand = func(name string, arg ...string) *exec.Cmd {
 		lastArgs = append([]string{name}, arg...)
 		return exec.Command("true")
 	}
-	defer func() { execCommand = exec.Command }()
+	defer func() { ExecCommand = exec.Command }()
 
 	err := ConcatSegments(segments, outputFile)
 	if err != nil {
@@ -74,11 +74,11 @@ func TestMergeStreams(t *testing.T) {
 
 	// Mock execCommand
 	var lastArgs []string
-	execCommand = func(name string, arg ...string) *exec.Cmd {
+	ExecCommand = func(name string, arg ...string) *exec.Cmd {
 		lastArgs = append([]string{name}, arg...)
 		return exec.Command("true")
 	}
-	defer func() { execCommand = exec.Command }()
+	defer func() { ExecCommand = exec.Command }()
 
 	err := MergeStreams(videoFile, audioFile, outputFile)
 	if err != nil {
@@ -104,10 +104,10 @@ func TestConcatSegments_Error(t *testing.T) {
 	segments := []string{"/path/to/seg0.ts"}
 	outputFile := "/path/to/output.mkv"
 
-	execCommand = func(name string, arg ...string) *exec.Cmd {
+	ExecCommand = func(name string, arg ...string) *exec.Cmd {
 		return exec.Command("false") // "false" command fails with non-zero exit code
 	}
-	defer func() { execCommand = exec.Command }()
+	defer func() { ExecCommand = exec.Command }()
 
 	err := ConcatSegments(segments, outputFile)
 	var ffmpegErr *FFmpegError
@@ -117,10 +117,11 @@ func TestConcatSegments_Error(t *testing.T) {
 }
 
 func TestMergeStreams_Error(t *testing.T) {
-	execCommand = func(name string, arg ...string) *exec.Cmd {
+	ExecCommand = func(name string, arg ...string) *exec.Cmd {
 		return exec.Command("false")
 	}
-	defer func() { execCommand = exec.Command }()
+	defer func() { ExecCommand = exec.Command }()
+
 
 	err := MergeStreams("/path/to/video.ts", "/path/to/audio.m4a", "/path/to/output.mkv")
 	var ffmpegErr *FFmpegError

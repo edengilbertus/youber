@@ -1,0 +1,92 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/edengilbert/youber/internal/client"
+	"github.com/edengilbert/youber/internal/downloader"
+	"github.com/edengilbert/youber/internal/manifest"
+	"github.com/edengilbert/youber/internal/muxer"
+)
+
+type Coordinator struct{}
+
+func NewCoordinator() *Coordinator {
+	return &Coordinator{}
+}
+
+func (c *Coordinator) setupWorkspace() (string, error) {
+	tempDir, err := os.MkdirTemp("", "youber-*")
+	if err != nil {
+		return "", fmt.Errorf("failed to create temp dir: %w", err)
+	}
+	return tempDir, nil
+}
+
+func (c *Coordinator) cleanup(tempDir string) error {
+	if tempDir == "" {
+		return nil
+	}
+	return os.RemoveAll(tempDir)
+}
+
+func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile string) error {
+	// 1. Check FFmpeg
+	if err := muxer.CheckFFmpeg(); err != nil {
+		return err
+	}
+
+	// 2. Setup Workspace
+	tempDir, err := c.setupWorkspace()
+	if err != nil {
+		return err
+	}
+	defer c.cleanup(tempDir)
+
+	// 3. Resolve URL (Innertube client)
+	videoID, err := client.ExtractVideoID(url)
+	if err != nil {
+		return err
+	}
+
+	player := client.NewPlayerClient("")
+	resp, err := player.GetPlayerResponse(videoID)
+	if err != nil {
+		return fmt.Errorf("failed to get player response: %w", err)
+	}
+
+	manifestURL := resp.StreamingData.HlsManifestUrl
+	if manifestURL == "" {
+		return fmt.Errorf("no HLS manifest URL found for video %s", videoID)
+	}
+
+	// 4. Setup Downloader
+	d := downloader.NewDownloader(4)
+	_ = d // Temporarily ignore unused error to allow build
+
+	// 5. Setup Poller
+	segmentsChan := make(chan downloader.Segment, 100)
+	var segmentsList []string
+	
+	poller := manifest.NewPoller(manifestURL, 2*time.Second, func(m *manifest.Manifest) {
+		for _, sURL := range m.Segments {
+			id := len(segmentsList)
+			segmentsChan <- downloader.Segment{ID: id, URL: sURL}
+			filename := filepath.Join(tempDir, fmt.Sprintf("seg%d.ts", id))
+			segmentsList = append(segmentsList, filename)
+		}
+	})
+
+	// 6. Start Poller
+	stopPoller := poller.Start()
+	defer stopPoller()
+
+	// 7. Start Downloader (this is a simplified version, it should probably run until context is done or stream ends)
+	fmt.Printf("Downloading %s to %s via %s (manifest: %s)\n", url, outputFile, tempDir, manifestURL)
+	
+	return nil
+}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/edengilbert/youber/internal/cli"
 	"github.com/spf13/cobra"
 )
 
@@ -17,11 +18,12 @@ func NewRootCmd() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			url := args[0]
-			fmt.Printf("Downloading: %s\n", url)
-			if outputFlag != "" {
-				fmt.Printf("Output: %s\n", outputFlag)
+			if outputFlag == "" {
+				outputFlag = "output.mkv"
 			}
-			return nil
+			
+			coordinator := cli.NewCoordinator()
+			return coordinator.Coordinate(cmd.Context(), url, outputFlag)
 		},
 	}
 
