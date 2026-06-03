@@ -466,8 +466,6 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 		return fmt.Errorf("no video segments were successfully downloaded")
 	}
 
-	var finalVideoFile string
-	
 	metadata := map[string]string{
 		"title":       resp.VideoDetails.Title,
 		"artist":      resp.VideoDetails.Author,
@@ -475,17 +473,8 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 	}
 
 	if isDASH {
-		finalVideoFile = filepath.Join(tempDir, "video_merged.mp4")
-		finalAudioFile := filepath.Join(tempDir, "audio_merged.mp4")
-		
-		if err := muxer.ConcatSegments(vList, finalVideoFile, nil); err != nil {
-			return fmt.Errorf("video mux failed: %w", err)
-		}
-		if err := muxer.ConcatSegments(aList, finalAudioFile, nil); err != nil {
-			return fmt.Errorf("audio mux failed: %w", err)
-		}
-		if err := muxer.MergeStreams(finalVideoFile, finalAudioFile, outputFile, metadata); err != nil {
-			return fmt.Errorf("final merge failed: %w", err)
+		if err := muxer.ConcatAndMergeDASH(vList, aList, outputFile, metadata); err != nil {
+			return fmt.Errorf("DASH multiplexing failed: %w", err)
 		}
 	} else {
 		if err := muxer.ConcatSegments(vList, outputFile, metadata); err != nil {

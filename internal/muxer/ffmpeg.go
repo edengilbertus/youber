@@ -96,3 +96,58 @@ func MergeStreams(videoFile, audioFile, outputFile string, metadata map[string]s
 
 	return nil
 }
+
+// ConcatAndMergeDASH concatenates video segments and audio segments in a single FFmpeg pass.
+// This is critical for DASH live streams: if a video segment is dropped but the corresponding
+// audio segment exists (or vice versa), concatenating them independently first will rewrite
+// their presentation timestamps (PTS) and cause a permanent desync. Doing it in one command
+// multiplexes them simultaneously, preserving original timestamps so dropped segments just
+// result in a brief freeze rather than a desync skip.
+func ConcatAndMergeDASH(videoSegments, audioSegments []string, outputFile string, metadata map[string]string) error {
+	writeList := func(segments []string, prefix string) (string, error) {
+		f, err := os.CreateTemp("", prefix)
+		if err != nil {
+			return "", err
+		}
+		var sb strings.Builder
+		for _, s := range segments {
+			absPath, _ := filepath.Abs(s)
+			sb.WriteString(fmt.Sprintf("file '%s'\n", absPath))
+		}
+		if _, err := f.WriteString(sb.String()); err != nil {
+			f.Close()
+			return "", err
+		}
+		f.Close()
+		return f.Name(), nil
+	}
+
+	vidList, err := writeList(videoSegments, "youber-vid-concat-*.txt")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(vidList)
+
+	audList, err := writeList(audioSegments, "youber-aud-concat-*.txt")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(audList)
+
+	args := []string{
+		"-f", "concat", "-safe", "0", "-i", vidList,
+		"-f", "concat", "-safe", "0", "-i", audList,
+		"-c", "copy",
+	}
+
+	for k, v := range metadata {
+		args = append(args, "-metadata", fmt.Sprintf("%s=%s", k, v))
+	}
+	args = append(args, "-y", outputFile)
+
+	cmd := ExecCommand("ffmpeg", args...)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return &FFmpegError{Err: err, Output: string(out)}
+	}
+	return nil
+}
