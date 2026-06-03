@@ -1,7 +1,7 @@
 package main
 
-import "fmt"
+import "github.com/edengilbert/youber/cmd"
 
 func main() {
-	fmt.Println("YOUBER: YouTube Live Stream Downloader")
+	cmd.Execute()
 }

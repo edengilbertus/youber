@@ -28,7 +28,7 @@ func (e *FFmpegError) Unwrap() error {
 
 func CheckFFmpeg() error {
 
-	path, err := lookupPath("ffmpeg")
+	_, err := lookupPath("ffmpeg")
 	if err != nil {
 		return fmt.Errorf("ffmpeg not found in system path: %w", err)
 	}
