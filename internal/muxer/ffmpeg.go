@@ -34,7 +34,7 @@ func CheckFFmpeg() error {
 	return nil
 }
 
-var ConcatSegments = func(segments []string, outputFile string) error {
+var ConcatSegments = func(segments []string, outputFile string, metadata map[string]string) error {
 	listFile, err := os.CreateTemp("", "youber-concat-*.txt")
 	if err != nil {
 		return err
@@ -60,9 +60,13 @@ var ConcatSegments = func(segments []string, outputFile string) error {
 		"-safe", "0",
 		"-i", listFile.Name(),
 		"-c", "copy",
-		"-y", // overwrite output
-		outputFile,
 	}
+
+	for k, v := range metadata {
+		args = append(args, "-metadata", fmt.Sprintf("%s=%s", k, v))
+	}
+
+	args = append(args, "-y", outputFile)
 
 	cmd := ExecCommand("ffmpeg", args...)
 	if out, err := cmd.CombinedOutput(); err != nil {
@@ -72,14 +76,18 @@ var ConcatSegments = func(segments []string, outputFile string) error {
 	return nil
 }
 
-func MergeStreams(videoFile, audioFile, outputFile string) error {
+func MergeStreams(videoFile, audioFile, outputFile string, metadata map[string]string) error {
 	args := []string{
 		"-i", videoFile,
 		"-i", audioFile,
 		"-c", "copy",
-		"-y",
-		outputFile,
 	}
+
+	for k, v := range metadata {
+		args = append(args, "-metadata", fmt.Sprintf("%s=%s", k, v))
+	}
+
+	args = append(args, "-y", outputFile)
 
 	cmd := ExecCommand("ffmpeg", args...)
 	if out, err := cmd.CombinedOutput(); err != nil {

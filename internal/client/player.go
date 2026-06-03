@@ -38,9 +38,11 @@ type PlayerResponse struct {
 		AdaptiveFormats []Format `json:"adaptiveFormats"`
 	} `json:"streamingData"`
 	VideoDetails struct {
-		VideoID string `json:"videoId"`
-		Title   string `json:"title"`
-		IsLive  bool   `json:"isLive"`
+		VideoID          string `json:"videoId"`
+		Title            string `json:"title"`
+		IsLive           bool   `json:"isLive"`
+		Author           string `json:"author"`
+		ShortDescription string `json:"shortDescription"`
 	} `json:"videoDetails"`
 }
 

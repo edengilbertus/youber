@@ -419,21 +419,28 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 	}
 
 	var finalVideoFile string
+	
+	metadata := map[string]string{
+		"title":       resp.VideoDetails.Title,
+		"artist":      resp.VideoDetails.Author,
+		"description": resp.VideoDetails.ShortDescription,
+	}
+
 	if isDASH {
 		finalVideoFile = filepath.Join(tempDir, "video_merged.mp4")
 		finalAudioFile := filepath.Join(tempDir, "audio_merged.mp4")
 		
-		if err := muxer.ConcatSegments(vList, finalVideoFile); err != nil {
+		if err := muxer.ConcatSegments(vList, finalVideoFile, nil); err != nil {
 			return fmt.Errorf("video mux failed: %w", err)
 		}
-		if err := muxer.ConcatSegments(aList, finalAudioFile); err != nil {
+		if err := muxer.ConcatSegments(aList, finalAudioFile, nil); err != nil {
 			return fmt.Errorf("audio mux failed: %w", err)
 		}
-		if err := muxer.MergeStreams(finalVideoFile, finalAudioFile, outputFile); err != nil {
+		if err := muxer.MergeStreams(finalVideoFile, finalAudioFile, outputFile, metadata); err != nil {
 			return fmt.Errorf("final merge failed: %w", err)
 		}
 	} else {
-		if err := muxer.ConcatSegments(vList, outputFile); err != nil {
+		if err := muxer.ConcatSegments(vList, outputFile, metadata); err != nil {
 			return fmt.Errorf("muxing failed: %w", err)
 		}
 	}
