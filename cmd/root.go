@@ -34,21 +34,19 @@ func NewRootCmd() *cobra.Command {
 					return fmt.Errorf("URL cannot be empty")
 				}
 			}
-			if outputFlag == "" {
-				outputFlag = "output.mkv"
-			}
-			
 			if qualityFlag == "" {
 				fmt.Print("Enter preferred quality (e.g. 1080p, 720p) [default: highest]: ")
 				fmt.Scanln(&qualityFlag)
 			}
 			
-			if _, err := os.Stat(outputFlag); err == nil && !forceFlag {
-				fmt.Printf("File '%s' already exists. Overwrite? [y/N]: ", outputFlag)
-				var response string
-				fmt.Scanln(&response)
-				if response != "y" && response != "Y" && response != "yes" && response != "Yes" {
-					return fmt.Errorf("aborted by user")
+			if outputFlag != "" {
+				if _, err := os.Stat(outputFlag); err == nil && !forceFlag {
+					fmt.Printf("File '%s' already exists. Overwrite? [y/N]: ", outputFlag)
+					var response string
+					fmt.Scanln(&response)
+					if response != "y" && response != "Y" && response != "yes" && response != "Yes" {
+						return fmt.Errorf("aborted by user")
+					}
 				}
 			}
 

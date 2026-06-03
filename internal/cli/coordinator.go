@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -166,6 +167,21 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 			return fmt.Errorf("stream is not playable: %s (%s)", resp.PlayabilityStatus.Status, resp.PlayabilityStatus.Reason)
 		}
 		break
+	}
+
+	if outputFile == "" {
+		safeTitle := strings.Map(func(r rune) rune {
+			if strings.ContainsRune(`\/:*?"<>|`, r) {
+				return '_'
+			}
+			return r
+		}, resp.VideoDetails.Title)
+		
+		if safeTitle == "" {
+			outputFile = "output.mkv"
+		} else {
+			outputFile = fmt.Sprintf("%s.mkv", safeTitle)
+		}
 	}
 
 	manifestURL := resp.StreamingData.HlsManifestUrl
