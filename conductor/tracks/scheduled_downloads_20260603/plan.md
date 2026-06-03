@@ -7,7 +7,7 @@
 - [x] Task: Conductor - User Manual Verification 'Phase 1: Scheduled Stream Detection' (Protocol in workflow.md) 484587f
 
 ## Phase 2: Waiting Loop & Orchestration
-- [ ] Task: Implement polling wait loop in Coordinator
+- [x] Task: Implement polling wait loop in Coordinator 125d6fb
     - [ ] **Write Tests:** Mock a sequence of client responses: 'scheduled' -> 'scheduled' -> 'live' and verify the coordinator waits and then proceeds.
     - [ ] **Implement Feature:** Add logic in `internal/cli/coordinator.go` to loop with a 30-second delay if the stream is scheduled, printing countdown logs.
 - [ ] Task: Implement error resilience and cancellation
