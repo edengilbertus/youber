@@ -16,3 +16,6 @@
     - [x] **Write Tests:** Ensure progress messages trigger model updates.
     - [x] **Implement Feature:** Create a bridge between the downloader's `OnProgress` callback and Bubbletea's message loop (`tea.Send`).
 - [x] Task: Conductor - User Manual Verification 'Phase 2: Progress & State Integration' (Protocol in workflow.md) (4076883)
+
+## Phase: Review Fixes
+- [x] Task: Apply review suggestions (fb60135)
