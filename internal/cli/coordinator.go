@@ -196,8 +196,17 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 	}
 
 	manifestURL := resp.StreamingData.HlsManifestUrl
+	var isDASH bool
+	var dashBaseURL string
 	if manifestURL == "" {
-		return fmt.Errorf("no HLS manifest URL found for video %s", videoID)
+		if selectedFormat.URL == "" {
+			return fmt.Errorf("no HLS manifest URL and no DASH URL found for video %s", videoID)
+		}
+		isDASH = true
+		dashBaseURL = client.SelectBestDASHBaseURL(resp.StreamingData.AdaptiveFormats, preferredQuality)
+		if dashBaseURL == "" {
+			dashBaseURL = selectedFormat.URL // fallback
+		}
 	}
 
 	if selectedFormat.QualityLabel != "" {
@@ -228,7 +237,15 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 	var initialSegments []string
 	var firstSeq int
 
-	if !c.SkipSeek {
+	if isDASH {
+		// For DASH, the starting sequence is typically in the selectedFormat URL.
+		// If it's missing, ExtractSequenceNumber returns 0 and we start at 0.
+		firstSeq = client.ExtractSequenceNumber(selectedFormat.URL)
+		// We seed initialSegments with the current DASH segment so it gets downloaded
+		if firstSeq > 0 {
+			initialSegments = []string{manifest.GenerateDASHSegmentURL(dashBaseURL, firstSeq)}
+		}
+	} else if !c.SkipSeek {
 		fetchCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
 
@@ -236,7 +253,6 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 			firstSeq = firstManifest.Sequence
 			initialSegments = firstManifest.Segments
 		}
-		// If the fetch fails we silently skip seeking and let the poller take over.
 	}
 
 	// ── 5b. sq=0 historical seek ──────────────────────────────────────────
@@ -248,7 +264,11 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 		seekCtx, seekCancel := context.WithTimeout(ctx, 30*time.Second)
 		defer seekCancel()
 
-		historicalURLs = manifest.SeekFromStart(seekCtx, httpClient, initialSegments[0], firstSeq)
+		if isDASH {
+			historicalURLs = manifest.DASHSeekFromStart(seekCtx, httpClient, dashBaseURL, firstSeq)
+		} else {
+			historicalURLs = manifest.SeekFromStart(seekCtx, httpClient, initialSegments[0], firstSeq)
+		}
 		if len(historicalURLs) > 0 {
 			logf("Found %d historical segments before live window.\n", len(historicalURLs))
 		}
@@ -291,18 +311,33 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 	}()
 
 	// ── 5e. Start the poller — seeded so it won't re-report initial segs ──
-	poller := manifest.NewPoller(manifestURL, 2*time.Second, func(m *manifest.Manifest) {
-		mu.Lock()
-		defer mu.Unlock()
-		for _, sURL := range m.Segments {
+	var stopPoller func()
+	var pollerDone <-chan struct{}
+
+	if isDASH {
+		poller := manifest.NewDASHPoller(dashBaseURL, firstSeq+1, 2*time.Second, func(sURL string) {
+			mu.Lock()
+			defer mu.Unlock()
 			id := len(segmentsList)
 			segmentsChan <- downloader.Segment{ID: id, URL: sURL}
 			segmentsList = append(segmentsList, filepath.Join(tempDir, fmt.Sprintf("seg%d.ts", id)))
-		}
-	})
-	poller.SeedSegments(initialSegments)
-
-	stopPoller := poller.Start()
+		})
+		stopPoller = poller.Start()
+		pollerDone = poller.Done()
+	} else {
+		poller := manifest.NewPoller(manifestURL, 2*time.Second, func(m *manifest.Manifest) {
+			mu.Lock()
+			defer mu.Unlock()
+			for _, sURL := range m.Segments {
+				id := len(segmentsList)
+				segmentsChan <- downloader.Segment{ID: id, URL: sURL}
+				segmentsList = append(segmentsList, filepath.Join(tempDir, fmt.Sprintf("seg%d.ts", id)))
+			}
+		})
+		poller.SeedSegments(initialSegments)
+		stopPoller = poller.Start()
+		pollerDone = poller.Done()
+	}
 	defer stopPoller()
 
 	// ── 6. Concurrent segment downloader ──────────────────────────────────
@@ -326,7 +361,7 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 	select {
 	case <-ctx.Done():
 		logf("\nDownload interrupted.\n")
-	case <-poller.Done():
+	case <-pollerDone:
 		logf("\nStream ended naturally.\n")
 	}
 

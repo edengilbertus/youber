@@ -25,6 +25,7 @@ type Format struct {
 	Height       int    `json:"height"`
 	QualityLabel string `json:"qualityLabel"`
 	FPS          int    `json:"fps"`
+	URL          string `json:"url"`
 }
 
 type PlayerResponse struct {
