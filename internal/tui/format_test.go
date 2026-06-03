@@ -3,9 +3,16 @@ package tui
 import "testing"
 
 func TestFormatProgress(t *testing.T) {
-	expected := "Downloaded 5 segments"
-	got := formatProgress(5)
-	if got != expected {
-		t.Errorf("Expected %q, got %q", expected, got)
+	msg := ProgressMsg{
+		Segments: 15,
+		Bytes:    1048576 * 10,       // 10 MB
+		SpeedBps: 1048576 * 2.5, // 2.5 MB/s
+	}
+
+	result := formatProgress(msg)
+	expected := "Downloaded 15 segments (10.00 MB) @ 2.50 MB/s"
+
+	if result != expected {
+		t.Errorf("expected %q, got %q", expected, result)
 	}
 }

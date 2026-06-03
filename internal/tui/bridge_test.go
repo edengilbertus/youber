@@ -17,7 +17,7 @@ func TestProgressBridge(t *testing.T) {
 	}()
 
 	bridge := NewProgressBridge(program)
-	bridge.OnProgress(1) // must not block or panic
+	bridge.OnProgress(1, 1024) // must not block or panic
 
 	if bridge == nil {
 		t.Fatal("Expected bridge to not be nil")

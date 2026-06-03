@@ -31,7 +31,7 @@ func TestDownloadSegments(t *testing.T) {
 
 	var progressCount atomic.Int32
 	d := NewDownloader(2) // 2 workers
-	d.OnProgress = func(id int) {
+	d.OnProgress = func(id int, bytesWritten int64) {
 		progressCount.Add(1)
 	}
 

@@ -12,7 +12,7 @@ import (
 
 type Downloader struct {
 	Workers    int
-	OnProgress func(id int)
+	OnProgress func(id int, bytesWritten int64)
 }
 
 func NewDownloader(workers int) *Downloader {
@@ -94,9 +94,9 @@ func (d *Downloader) downloadSegment(ctx context.Context, url, outputDir string,
 	}
 	defer file.Close()
 
-	_, err = io.Copy(file, resp.Body)
+	bytesWritten, err := io.Copy(file, resp.Body)
 	if err == nil && d.OnProgress != nil {
-		d.OnProgress(id)
+		d.OnProgress(id, bytesWritten)
 	}
 	return err
 }

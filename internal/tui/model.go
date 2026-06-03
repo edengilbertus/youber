@@ -31,8 +31,12 @@ type StatusMsg string
 // ErrorMsg signals that an unrecoverable error has occurred.
 type ErrorMsg struct{ Err error }
 
-// ProgressMsg carries the running count of downloaded segments.
-type ProgressMsg int
+// ProgressMsg carries the running count of downloaded segments, bytes, and speed.
+type ProgressMsg struct {
+	Segments int
+	Bytes    int64
+	SpeedBps float64
+}
 
 var (
 	titleStyle = lipgloss.NewStyle().
@@ -58,8 +62,8 @@ type Model struct {
 	status   string // transient subtitle shown under spinner
 	err      error
 	spinner  spinner.Model
-	progress progress.Model
-	segments int
+	progress     progress.Model
+	progressInfo ProgressMsg
 }
 
 // NewModel returns a Model in the StateInitializing state.
@@ -94,7 +98,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case StatusMsg:
 		m.status = string(msg)
 	case ProgressMsg:
-		m.segments = int(msg)
+		m.progressInfo = msg
 	case ErrorMsg:
 		m.err = msg.Err
 		m.state = StateError
@@ -128,7 +132,7 @@ func (m Model) View() string {
 		}
 	case StateDownloading:
 		s += statusStyle.Render("Downloading…") + "\n"
-		s += formatProgress(m.segments)
+		s += formatProgress(m.progressInfo)
 	case StateMuxing:
 		s += fmt.Sprintf("%s %s\n", m.spinner.View(), statusStyle.Render("Muxing…"))
 	case StateDone:
