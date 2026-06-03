@@ -4,5 +4,5 @@ This file tracks all major tracks for the project. Each track has its own detail
 
 ---
 
-- [ ] **Track: Scheduled Downloads & Waiting Mode**
+- [x] **Track: Scheduled Downloads & Waiting Mode**
   *Link: [./tracks/scheduled_downloads_20260603/](./tracks/scheduled_downloads_20260603/)*
