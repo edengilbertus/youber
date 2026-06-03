@@ -16,3 +16,6 @@
     - [ ] **Write Tests:** Verify context cancellation propagates to HTTP clients and goroutines.
     - [ ] **Implement Feature:** Use `signal.NotifyContext` to trigger cleanup and UI exit when interrupted.
 - [x] Task: Conductor - User Manual Verification 'Phase 2: Orchestration & Cleanup' (Protocol in workflow.md) 23b748f
+
+## Phase: Review Fixes
+- [x] Task: Apply review suggestions 37ffadc
