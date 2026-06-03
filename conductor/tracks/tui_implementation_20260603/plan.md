@@ -8,11 +8,11 @@
     - [x] **Implement Feature:** Define the `Model` struct, `Init`, `Update`, and `View` methods with basic Lipgloss styling.
 - [x] Task: Conductor - User Manual Verification 'Phase 1: Core TUI Framework & Styling' (Protocol in workflow.md) (ce66ba7)
 
-## Phase 2: Progress & State Integration
+## Phase 2: Progress & State Integration [checkpoint: 4076883]
 - [x] Task: Integrate progress bar and spinner components (c180cb3)
     - [x] **Write Tests:** Test formatting functions for progress text.
     - [x] **Implement Feature:** Add `progress.Model` and `spinner.Model` to the main TUI model.
 - [x] Task: Wire downloader events to TUI messages (664b0cb)
     - [x] **Write Tests:** Ensure progress messages trigger model updates.
     - [x] **Implement Feature:** Create a bridge between the downloader's `OnProgress` callback and Bubbletea's message loop (`tea.Send`).
-- [ ] Task: Conductor - User Manual Verification 'Phase 2: Progress & State Integration' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 2: Progress & State Integration' (Protocol in workflow.md) (4076883)
