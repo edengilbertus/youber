@@ -1,7 +1,7 @@
 # Implementation Plan: CLI Command Wiring & Orchestration
 
 ## Phase 1: CLI Framework Setup & Flag Parsing
-- [ ] Task: Conductor - Add Cobra dependencies
+- [x] Task: Conductor - Add Cobra dependencies dc2853b
     - [ ] Run `go get github.com/spf13/cobra`
 - [ ] Task: Implement Root Command
     - [ ] **Write Tests:** Verify flags (e.g. `--output`) and positional args (URL) are parsed correctly.
