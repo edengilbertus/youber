@@ -28,6 +28,7 @@ func TestRootCommand_Flags(t *testing.T) {
 		wantErr  bool
 	}{
 		{[]string{"--output", "test.mkv", "https://youtube.com/watch?v=123"}, true},
+		{[]string{"--quality", "720p", "https://youtube.com/watch?v=123"}, true},
 	}
 
 	for _, c := range cases {

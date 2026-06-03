@@ -34,7 +34,7 @@ func NewRootCmd() *cobra.Command {
 	}
 
 	rootCmd.PersistentFlags().StringVarP(&outputFlag, "output", "o", "", "output file path")
-	rootCmd.PersistentFlags().StringVarP(&qualityFlag, "quality", "q", "", "preferred quality (e.g., 1080p, 720p)")
+	rootCmd.PersistentFlags().StringVarP(&qualityFlag, "quality", "q", "", "preferred quality (e.g., 1080p, 720p); falls back to highest if not found")
 
 	return rootCmd
 }
