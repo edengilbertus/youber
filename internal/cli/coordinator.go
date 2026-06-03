@@ -163,6 +163,12 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 		fmt.Println("\nStream ended naturally.")
 	}
 
+	fmt.Println("Muxing segments...")
+	if err := muxer.ConcatSegments(segmentsList, outputFile); err != nil {
+		return fmt.Errorf("muxing failed: %w", err)
+	}
+
 	success = true
+	fmt.Printf("Successfully saved to %s\n", outputFile)
 	return nil
 }

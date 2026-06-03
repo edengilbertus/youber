@@ -16,6 +16,9 @@ func init() {
 	muxer.LookupPath = func(file string) (string, error) {
 		return "/usr/bin/ffmpeg", nil
 	}
+	muxer.ConcatSegments = func(segments []string, outputFile string) error {
+		return nil
+	}
 }
 
 type mockPlayer struct {
@@ -195,6 +198,52 @@ func TestCoordinator_TerminalStatus(t *testing.T) {
 	err := c.Coordinate(context.Background(), "https://youtube.com/watch?v=terminal", "output.mkv", "")
 	if err == nil {
 		t.Error("Expected error for terminal status, got nil")
+	}
+}
+
+func TestCoordinator_Muxing(t *testing.T) {
+	mock := &mockPlayer{
+		responses: []*client.PlayerResponse{
+			{
+				PlayabilityStatus: struct {
+					Status string `json:"status"`
+					Reason string `json:"reason"`
+				}{
+					Status: "OK",
+				},
+				StreamingData: struct {
+					HlsManifestUrl  string          `json:"hlsManifestUrl"`
+					AdaptiveFormats []client.Format `json:"adaptiveFormats"`
+				}{
+					HlsManifestUrl: "http://example.com/live.m3u8",
+				},
+			},
+		},
+	}
+
+	c := NewCoordinator()
+	c.Player = mock
+	c.SkipDownload = true
+
+	// Mock muxer
+	muxerCalled := false
+	originalConcat := muxer.ConcatSegments
+	defer func() { muxer.ConcatSegments = originalConcat }()
+	muxer.ConcatSegments = func(segments []string, outputFile string) error {
+		muxerCalled = true
+		return nil
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+
+	err := c.Coordinate(ctx, "https://youtube.com/watch?v=mux", "output.mkv", "")
+	if err != nil {
+		t.Errorf("Expected coordinator to complete, got %v", err)
+	}
+
+	if !muxerCalled {
+		t.Error("Expected muxer.ConcatSegments to be called")
 	}
 }
 
