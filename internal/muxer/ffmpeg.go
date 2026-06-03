@@ -13,7 +13,21 @@ var lookupPath = exec.LookPath
 // execCommand is a variable so it can be mocked in tests
 var execCommand = exec.Command
 
+type FFmpegError struct {
+	Err    error
+	Output string
+}
+
+func (e *FFmpegError) Error() string {
+	return fmt.Sprintf("ffmpeg failed: %v\nOutput: %s", e.Err, e.Output)
+}
+
+func (e *FFmpegError) Unwrap() error {
+	return e.Err
+}
+
 func CheckFFmpeg() error {
+
 	path, err := lookupPath("ffmpeg")
 	if err != nil {
 		return fmt.Errorf("ffmpeg not found in system path: %w", err)
@@ -50,7 +64,7 @@ func ConcatSegments(segments []string, outputFile string) error {
 
 	cmd := execCommand("ffmpeg", args...)
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("ffmpeg failed: %w, output: %s", err, string(out))
+		return &FFmpegError{Err: err, Output: string(out)}
 	}
 
 	return nil
@@ -67,7 +81,7 @@ func MergeStreams(videoFile, audioFile, outputFile string) error {
 
 	cmd := execCommand("ffmpeg", args...)
 	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("ffmpeg failed: %w, output: %s", err, string(out))
+		return &FFmpegError{Err: err, Output: string(out)}
 	}
 
 	return nil

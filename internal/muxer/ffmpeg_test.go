@@ -99,3 +99,32 @@ func TestMergeStreams(t *testing.T) {
 		t.Errorf("Expected both input files in ffmpeg command, got %v", lastArgs)
 	}
 }
+
+func TestConcatSegments_Error(t *testing.T) {
+	segments := []string{"/path/to/seg0.ts"}
+	outputFile := "/path/to/output.mkv"
+
+	execCommand = func(name string, arg ...string) *exec.Cmd {
+		return exec.Command("false") // "false" command fails with non-zero exit code
+	}
+	defer func() { execCommand = exec.Command }()
+
+	err := ConcatSegments(segments, outputFile)
+	var ffmpegErr *FFmpegError
+	if !errors.As(err, &ffmpegErr) {
+		t.Fatalf("Expected FFmpegError, got %T: %v", err, err)
+	}
+}
+
+func TestMergeStreams_Error(t *testing.T) {
+	execCommand = func(name string, arg ...string) *exec.Cmd {
+		return exec.Command("false")
+	}
+	defer func() { execCommand = exec.Command }()
+
+	err := MergeStreams("/path/to/video.ts", "/path/to/audio.m4a", "/path/to/output.mkv")
+	var ffmpegErr *FFmpegError
+	if !errors.As(err, &ffmpegErr) {
+		t.Fatalf("Expected FFmpegError, got %T: %v", err, err)
+	}
+}
