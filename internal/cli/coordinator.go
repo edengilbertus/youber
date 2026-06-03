@@ -351,12 +351,17 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 		}
 	}
 
+	var downloadWg sync.WaitGroup
 	if !c.SkipDownload {
+		downloadWg.Add(1)
 		go func() {
+			defer downloadWg.Done()
 			_ = dVideo.DownloadStream(ctx, videoChan, videoTemp)
 		}()
 		if isDASH {
+			downloadWg.Add(1)
 			go func() {
+				defer downloadWg.Done()
 				_ = dAudio.DownloadStream(ctx, audioChan, audioTemp)
 			}()
 		}
@@ -369,6 +374,15 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 		logf("\nDownload interrupted.\n")
 	case <-pollerDone:
 		logf("\nStream ended naturally.\n")
+	}
+
+	close(videoChan)
+	if isDASH {
+		close(audioChan)
+	}
+	
+	if !c.SkipDownload {
+		downloadWg.Wait()
 	}
 
 	sendState(tui.StateMuxing)
