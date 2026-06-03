@@ -16,7 +16,7 @@ func init() {
 	muxer.LookupPath = func(file string) (string, error) {
 		return "/usr/bin/ffmpeg", nil
 	}
-	muxer.ConcatSegments = func(segments []string, outputFile string) error {
+	muxer.ConcatSegments = func(segments []string, outputFile string, metadata map[string]string) error {
 		return nil
 	}
 }
@@ -51,6 +51,13 @@ func okResp(manifestURL string) *client.PlayerResponse {
 			HlsManifestUrl  string          `json:"hlsManifestUrl"`
 			AdaptiveFormats []client.Format `json:"adaptiveFormats"`
 		}{HlsManifestUrl: manifestURL},
+		VideoDetails: struct {
+			VideoID          string `json:"videoId"`
+			Title            string `json:"title"`
+			IsLive           bool   `json:"isLive"`
+			Author           string `json:"author"`
+			ShortDescription string `json:"shortDescription"`
+		}{IsLive: true, Title: "Test Stream"},
 	}
 }
 
@@ -177,7 +184,7 @@ func TestCoordinator_MuxerCalled(t *testing.T) {
 	muxerCalled := false
 	orig := muxer.ConcatSegments
 	defer func() { muxer.ConcatSegments = orig }()
-	muxer.ConcatSegments = func(segments []string, outputFile string) error {
+	muxer.ConcatSegments = func(segments []string, outputFile string, metadata map[string]string) error {
 		muxerCalled = true
 		return nil
 	}

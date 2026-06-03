@@ -10,7 +10,7 @@ func TestFormatProgress(t *testing.T) {
 	}
 
 	result := formatProgress(msg)
-	expected := "Downloaded 15 segments (10.00 MB) @ 2.50 MB/s"
+	expected := "  Downloaded 15 segments [00:00:30] (10.00 MB) @ 2.50 MB/s"
 
 	if result != expected {
 		t.Errorf("expected %q, got %q", expected, result)

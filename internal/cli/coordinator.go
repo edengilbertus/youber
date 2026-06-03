@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -34,11 +35,36 @@ type Coordinator struct {
 	WorkspaceBaseDir string
 }
 
+// newDownloadTransport returns an http.Transport with aggressive connection-level
+// timeouts. These catch stalled TCP connections within 5 seconds, but do NOT
+// limit how long the response body transfer can take — that's controlled
+// per-request via context.WithTimeout.
+func newDownloadTransport() *http.Transport {
+	return &http.Transport{
+		DialContext: (&net.Dialer{
+			Timeout:   5 * time.Second,  // TCP connect timeout
+			KeepAlive: 30 * time.Second,
+		}).DialContext,
+		TLSHandshakeTimeout:   5 * time.Second,
+		ResponseHeaderTimeout: 10 * time.Second, // max wait for response headers
+		IdleConnTimeout:       90 * time.Second,
+		MaxIdleConns:          100,
+		MaxIdleConnsPerHost:   10,
+	}
+}
+
 // NewCoordinator creates a Coordinator with default polling intervals and a default HTTP client.
+// The HTTP client uses transport-level timeouts (connection, TLS, response headers)
+// instead of an overall http.Client.Timeout. This prevents both:
+//   - infinite hangs (stalled TCP connections detected in 5s)
+//   - premature kills of legitimate slow transfers (body reads are unlimited)
 func NewCoordinator() *Coordinator {
 	return &Coordinator{
-		Player:        client.NewPlayerClient(""),
-		HTTPClient:    &http.Client{Timeout: 10 * time.Second},
+		Player: client.NewPlayerClient(""),
+		HTTPClient: &http.Client{
+			Transport: newDownloadTransport(),
+			// No Timeout here — per-request context timeouts are used instead
+		},
 		PollInterval:  30 * time.Second,
 		RetryInterval: 10 * time.Second,
 	}
@@ -210,86 +236,97 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 		}
 	}
 
+	httpClient := c.HTTPClient
+	if httpClient == nil {
+		httpClient = &http.Client{Transport: newDownloadTransport()}
+	}
+
 	if !resp.VideoDetails.IsLive {
 		sendState(tui.StateDownloading)
 		logf("Downloading VOD streams…\n")
 		
-		downloadFile := func(url, dest string) error {
+		const vodUA = "com.google.android.youtube/19.44.34 (Linux; U; Android 14; en_US; Pixel 8 Pro)"
+
+		// downloadFile downloads a YouTube VOD track in a single continuous
+		// GET request — exactly how a real player does it. YouTube CDN blocks
+		// multi-request chunked patterns (403) but allows continuous streams.
+		// If the connection drops, we resume from the exact byte using Range.
+		downloadFile := func(rawURL, dest string) error {
 			f, err := os.Create(dest)
 			if err != nil {
 				return err
 			}
 			defer f.Close()
 
-			// 1. Get total file size using bytes=0-0 to prevent out-of-bounds 403s
-			sizeReq, err := http.NewRequestWithContext(ctx, "GET", url, nil)
-			if err != nil {
-				return err
-			}
-			sizeReq.Header.Set("User-Agent", "com.google.android.youtube/19.44.34 (Linux; U; Android 14; en_US; Pixel 8 Pro)")
-			sizeReq.Header.Set("Range", "bytes=0-0")
-			
-			sizeResp, err := http.DefaultClient.Do(sizeReq)
-			if err != nil {
-				return err
-			}
-			sizeResp.Body.Close()
-			if sizeResp.StatusCode != http.StatusPartialContent {
-				return fmt.Errorf("size probe failed: HTTP %d", sizeResp.StatusCode)
-			}
-			
-			cr := sizeResp.Header.Get("Content-Range")
-			if cr == "" {
-				log.Printf("size probe failed: missing Content-Range header")
-				return fmt.Errorf("missing Content-Range header")
-			}
-			parts := strings.Split(cr, "/")
-			if len(parts) != 2 {
-				return fmt.Errorf("malformed Content-Range: %s", cr)
-			}
-			
-			var totalBytes int64
-			if _, err := fmt.Sscanf(parts[1], "%d", &totalBytes); err != nil {
-				return err
-			}
+			var written int64
+			const maxAttempts = 10
 
-			// 2. Download in strictly bounded chunks
-			offset := int64(0)
-			chunkSize := int64(5 * 1024 * 1024) // 5MB chunks to respect Google CDN limits on high-bitrate tracks
-
-			for offset < totalBytes {
-				end := offset + chunkSize - 1
-				if end >= totalBytes {
-					end = totalBytes - 1
+			for attempt := 0; attempt < maxAttempts; attempt++ {
+				if attempt > 0 {
+					backoff := time.Duration(1<<uint(min(attempt-1, 4))) * time.Second // 1s, 2s, 4s, 8s, 16s cap
+					logf("  Transfer interrupted at %d bytes, resuming in %v (attempt %d/%d)…\n", written, backoff, attempt+1, maxAttempts)
+					select {
+					case <-ctx.Done():
+						return ctx.Err()
+					case <-time.After(backoff):
+					}
 				}
 
-				req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+				req, err := http.NewRequestWithContext(ctx, "GET", rawURL, nil)
 				if err != nil {
 					return err
 				}
-				req.Header.Set("User-Agent", "com.google.android.youtube/19.44.34 (Linux; U; Android 14; en_US; Pixel 8 Pro)")
-				req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", offset, end))
+				req.Header.Set("User-Agent", vodUA)
 
-				resp, err := http.DefaultClient.Do(req)
-				if err != nil {
-					return err
+				// If we already have partial data, resume from there
+				if written > 0 {
+					req.Header.Set("Range", fmt.Sprintf("bytes=%d-", written))
 				}
 
-				if resp.StatusCode != http.StatusPartialContent {
+				resp, err := httpClient.Do(req)
+				if err != nil {
+					continue
+				}
+
+				// If server ignores Range and sends 200 (full file), start over
+				if written > 0 && resp.StatusCode == http.StatusOK {
+					if _, err := f.Seek(0, io.SeekStart); err != nil {
+						resp.Body.Close()
+						return err
+					}
+					if err := f.Truncate(0); err != nil {
+						resp.Body.Close()
+						return err
+					}
+					written = 0
+				}
+
+				if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusPartialContent {
 					resp.Body.Close()
-					log.Printf("Chunk failed: Range bytes=%d-%d, Status: %d", offset, end, resp.StatusCode)
-					return fmt.Errorf("HTTP %d", resp.StatusCode)
+					log.Printf("Download attempt %d: HTTP %d", attempt+1, resp.StatusCode)
+					if resp.StatusCode == 403 && written == 0 {
+						// 403 on the very first byte = URL is bad or video is restricted
+						return fmt.Errorf("HTTP %d (access denied)", resp.StatusCode)
+					}
+					continue
 				}
 
 				n, err := io.Copy(f, resp.Body)
 				resp.Body.Close()
-				if err != nil {
-					return err
-				}
+				written += n
 
-				offset += n
+				if err == nil {
+					return nil // full transfer complete
+				}
+				// Connection dropped — loop will resume with Range header
 			}
-			return nil
+
+			if written > 0 {
+				// Partial file — let the muxer try with what we have
+				logf("  Warning: only %d bytes downloaded after %d attempts\n", written, maxAttempts)
+				return nil
+			}
+			return fmt.Errorf("download failed after %d attempts", maxAttempts)
 		}
 
 		metadata := map[string]string{
@@ -343,10 +380,7 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 		videoSegmentsList []string
 		audioSegmentsList []string
 	)
-	httpClient := c.HTTPClient
-	if httpClient == nil {
-		httpClient = &http.Client{Timeout: 10 * time.Second}
-	}
+
 
 	videoChan := make(chan downloader.Segment, 256)
 	var audioChan chan downloader.Segment
@@ -513,12 +547,13 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 			close(pollerDone)
 		}()
 	}
-	defer stopPoller()
+	// Note: stopPoller() is called explicitly before closing channels
+	// to prevent send-on-closed-channel panics. Do NOT defer it.
 
-	dVideo := downloader.NewDownloader(4, c.HTTPClient)
+	dVideo := downloader.NewDownloader(4, httpClient)
 	var dAudio *downloader.Downloader
 	if isDASH {
-		dAudio = downloader.NewDownloader(4, c.HTTPClient)
+		dAudio = downloader.NewDownloader(4, httpClient)
 	}
 
 	if prog != nil {
@@ -554,6 +589,10 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 		logf("\nStream ended naturally.\n")
 	}
 
+	// Stop the poller BEFORE closing channels to prevent its callback
+	// from sending on a closed channel (panic: send on closed channel).
+	stopPoller()
+
 	close(videoChan)
 	if isDASH {
 		close(audioChan)
@@ -583,7 +622,7 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 	}
 	mu.Unlock()
 
-	if len(vList) == 0 {
+	if len(vList) == 0 && !c.SkipDownload {
 		return fmt.Errorf("no video segments were successfully downloaded")
 	}
 

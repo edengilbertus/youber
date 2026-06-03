@@ -30,7 +30,7 @@ func TestDownloadSegments(t *testing.T) {
 	}
 
 	var progressCount atomic.Int32
-	d := NewDownloader(2) // 2 workers
+	d := NewDownloader(2, nil) // 2 workers, nil = default 10s timeout client
 	d.OnProgress = func(id int, bytesWritten int64) {
 		progressCount.Add(1)
 	}

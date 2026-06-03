@@ -99,13 +99,29 @@ func ExtractSequenceNumber(rawURL string) int {
 	return n
 }
 
+// stripSQParam removes the &sq=N (or ?sq=N) parameter from a YouTube URL
+// using string manipulation. We MUST NOT use url.Parse/Encode here because
+// Go's url.Values.Encode() re-orders query parameters alphabetically,
+// which invalidates YouTube's cryptographic URL signature → instant 403.
 func stripSQParam(rawURL string) string {
-	u, err := url.Parse(rawURL)
-	if err != nil {
-		return rawURL
+	// Case 1: &sq=N (parameter in middle or at end)
+	if idx := strings.Index(rawURL, "&sq="); idx >= 0 {
+		// Find where this parameter ends (next & or end of string)
+		rest := rawURL[idx+4:] // skip "&sq="
+		if end := strings.Index(rest, "&"); end >= 0 {
+			return rawURL[:idx] + rest[end:]
+		}
+		return rawURL[:idx] // sq was the last parameter
 	}
-	q := u.Query()
-	q.Del("sq")
-	u.RawQuery = q.Encode()
-	return u.String()
+
+	// Case 2: ?sq=N (first/only parameter)
+	if idx := strings.Index(rawURL, "?sq="); idx >= 0 {
+		rest := rawURL[idx+4:] // skip "?sq="
+		if end := strings.Index(rest, "&"); end >= 0 {
+			return rawURL[:idx] + "?" + rest[end+1:]
+		}
+		return rawURL[:idx] // sq was the only parameter
+	}
+
+	return rawURL // no sq param, return untouched
 }

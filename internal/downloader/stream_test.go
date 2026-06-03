@@ -23,7 +23,7 @@ func TestDownloadStream(t *testing.T) {
 	}
 	defer os.RemoveAll(tempDir)
 
-	d := NewDownloader(2)
+	d := NewDownloader(2, nil)
 	urlChan := make(chan Segment)
 	
 	ctx, cancel := context.WithCancel(context.Background())

@@ -50,7 +50,7 @@ func TestConcatSegments(t *testing.T) {
 	}
 	defer func() { ExecCommand = exec.Command }()
 
-	err := ConcatSegments(segments, outputFile)
+	err := ConcatSegments(segments, outputFile, nil)
 	if err != nil {
 		t.Fatalf("Expected no error, got %v", err)
 	}
@@ -80,7 +80,7 @@ func TestMergeStreams(t *testing.T) {
 	}
 	defer func() { ExecCommand = exec.Command }()
 
-	err := MergeStreams(videoFile, audioFile, outputFile)
+	err := MergeStreams(videoFile, audioFile, outputFile, nil)
 	if err != nil {
 		t.Fatalf("Expected no error, got %v", err)
 	}
@@ -109,7 +109,7 @@ func TestConcatSegments_Error(t *testing.T) {
 	}
 	defer func() { ExecCommand = exec.Command }()
 
-	err := ConcatSegments(segments, outputFile)
+	err := ConcatSegments(segments, outputFile, nil)
 	var ffmpegErr *FFmpegError
 	if !errors.As(err, &ffmpegErr) {
 		t.Fatalf("Expected FFmpegError, got %T: %v", err, err)
@@ -123,7 +123,7 @@ func TestMergeStreams_Error(t *testing.T) {
 	defer func() { ExecCommand = exec.Command }()
 
 
-	err := MergeStreams("/path/to/video.ts", "/path/to/audio.m4a", "/path/to/output.mkv")
+	err := MergeStreams("/path/to/video.ts", "/path/to/audio.m4a", "/path/to/output.mkv", nil)
 	var ffmpegErr *FFmpegError
 	if !errors.As(err, &ffmpegErr) {
 		t.Fatalf("Expected FFmpegError, got %T: %v", err, err)
