@@ -214,31 +214,49 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 		logf("Downloading VOD streams…\n")
 		
 		downloadFile := func(url, dest string) error {
-			req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
-			if err != nil {
-				return err
-			}
-			req.Header.Set("User-Agent", "com.google.android.youtube/19.44.34 (Linux; U; Android 14; en_US; Pixel 8 Pro)")
-			req.Header.Set("Origin", "https://www.youtube.com")
-			
-			resp, err := http.DefaultClient.Do(req)
-			if err != nil {
-				return err
-			}
-			defer resp.Body.Close()
-			
-			if resp.StatusCode != http.StatusOK {
-				return fmt.Errorf("HTTP %d", resp.StatusCode)
-			}
-			
 			f, err := os.Create(dest)
 			if err != nil {
 				return err
 			}
 			defer f.Close()
-			
-			_, err = io.Copy(f, resp.Body)
-			return err
+
+			offset := int64(0)
+			chunkSize := int64(10 * 1024 * 1024) // 10MB chunks
+
+			for {
+				req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+				if err != nil {
+					return err
+				}
+				req.Header.Set("User-Agent", "com.google.android.youtube/19.44.34 (Linux; U; Android 14; en_US; Pixel 8 Pro)")
+				req.Header.Set("Origin", "https://www.youtube.com")
+				req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", offset, offset+chunkSize-1))
+
+				resp, err := http.DefaultClient.Do(req)
+				if err != nil {
+					return err
+				}
+
+				if resp.StatusCode != http.StatusPartialContent && resp.StatusCode != http.StatusOK {
+					resp.Body.Close()
+					if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable { // 416
+						break
+					}
+					return fmt.Errorf("HTTP %d", resp.StatusCode)
+				}
+
+				n, err := io.Copy(f, resp.Body)
+				resp.Body.Close()
+				if err != nil {
+					return err
+				}
+
+				if n == 0 || n < chunkSize {
+					break
+				}
+				offset += n
+			}
+			return nil
 		}
 
 		metadata := map[string]string{
@@ -411,7 +429,30 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 		vidStop := vidPoller.Start()
 		audStop := audPoller.Start()
 
+		urlRefresherCtx, cancelURLRefresher := context.WithCancel(ctx)
+		go func() {
+			ticker := time.NewTicker(3 * time.Minute)
+			defer ticker.Stop()
+			for {
+				select {
+				case <-ticker.C:
+					respRefreshed, err := c.Player.GetPlayerResponse(urlRefresherCtx, videoID)
+					if err == nil {
+						vBase, _ := client.SelectBestDASHVideo(respRefreshed.StreamingData.AdaptiveFormats, preferredQuality)
+						aBase, _ := client.SelectBestDASHAudio(respRefreshed.StreamingData.AdaptiveFormats)
+						if vBase != "" && aBase != "" {
+							vidPoller.UpdateBaseURL(vBase)
+							audPoller.UpdateBaseURL(aBase)
+						}
+					}
+				case <-urlRefresherCtx.Done():
+					return
+				}
+			}
+		}()
+
 		stopPoller = func() {
+			cancelURLRefresher()
 			vidStop()
 			audStop()
 		}

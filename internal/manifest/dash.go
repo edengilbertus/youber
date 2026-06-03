@@ -61,6 +61,7 @@ type DASHPoller struct {
 	maxMisses   int
 	done        chan struct{}
 	doneOnce    sync.Once
+	mu          sync.RWMutex
 }
 
 // NewDASHPoller creates a new poller that probes for DASH segments starting at startSeq.
@@ -113,7 +114,10 @@ func (p *DASHPoller) poll() {
 	defer cancel()
 
 	for {
+		p.mu.RLock()
 		url := GenerateDASHSegmentURL(p.BaseURL, p.currentSeq)
+		p.mu.RUnlock()
+		
 		if probeSegment(ctx, p.client, url) {
 			p.missCount = 0
 			if p.OnUpdate != nil {
@@ -128,4 +132,11 @@ func (p *DASHPoller) poll() {
 			break
 		}
 	}
+}
+
+// UpdateBaseURL dynamically updates the poller's base URL (e.g., when a live stream's manifest URL rotates or expires).
+func (p *DASHPoller) UpdateBaseURL(newURL string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.BaseURL = newURL
 }
