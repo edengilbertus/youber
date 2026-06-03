@@ -6,6 +6,7 @@
 
 ## Libraries & Frameworks
 - **Charm.sh (Bubbletea / Bubbles):** Used for building the terminal user interface (TUI), specifically for rich progress bars and responsive status updates.
+- **spf13/cobra:** The industry-standard CLI framework for Go, used for command wiring, flag parsing, and orchestration.
 - **Standard Library (`net/http`, `os`, `io`, etc.):** Leveraged extensively for segment fetching, file management, and concurrency.
 
 ## Infrastructure & Tools
