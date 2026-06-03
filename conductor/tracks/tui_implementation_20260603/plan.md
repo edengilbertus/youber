@@ -12,7 +12,7 @@
 - [x] Task: Integrate progress bar and spinner components (c180cb3)
     - [x] **Write Tests:** Test formatting functions for progress text.
     - [x] **Implement Feature:** Add `progress.Model` and `spinner.Model` to the main TUI model.
-- [ ] Task: Wire downloader events to TUI messages
-    - [ ] **Write Tests:** Ensure progress messages trigger model updates.
-    - [ ] **Implement Feature:** Create a bridge between the downloader's `OnProgress` callback and Bubbletea's message loop (`tea.Send`).
+- [x] Task: Wire downloader events to TUI messages (664b0cb)
+    - [x] **Write Tests:** Ensure progress messages trigger model updates.
+    - [x] **Implement Feature:** Create a bridge between the downloader's `OnProgress` callback and Bubbletea's message loop (`tea.Send`).
 - [ ] Task: Conductor - User Manual Verification 'Phase 2: Progress & State Integration' (Protocol in workflow.md)
