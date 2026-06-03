@@ -3,7 +3,7 @@
 ## Phase 1: CLI Framework Setup & Flag Parsing
 - [x] Task: Conductor - Add Cobra dependencies dc2853b
     - [ ] Run `go get github.com/spf13/cobra`
-- [ ] Task: Implement Root Command
+- [x] Task: Implement Root Command ea7189a
     - [ ] **Write Tests:** Verify flags (e.g. `--output`) and positional args (URL) are parsed correctly.
     - [ ] **Implement Feature:** Create the root `cobra.Command` in `cmd/root.go` and wire it to `main.go`.
 - [ ] Task: Conductor - User Manual Verification 'Phase 1: CLI Framework Setup & Flag Parsing' (Protocol in workflow.md)
