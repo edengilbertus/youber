@@ -13,7 +13,7 @@
 - [x] Task: Conductor - User Manual Verification 'Phase 2: Download Synchronization' (Protocol in workflow.md) 97a130b
 
 ## Phase 3: Final Muxing Execution
-- [ ] Task: Trigger FFmpeg muxing upon completion
+- [x] Task: Trigger FFmpeg muxing upon completion 3c47c0d
     - [ ] **Write Tests:** Mock `muxer.ConcatSegments` to verify it is called with the correct list of files after synchronization.
     - [ ] **Implement Feature:** Add a call to `muxer.ConcatSegments` in `Coordinate` after the download wait block, passing the collected segment list.
 - [ ] Task: Conductor - User Manual Verification 'Phase 3: Final Muxing Execution' (Protocol in workflow.md)
