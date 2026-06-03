@@ -22,9 +22,18 @@ func NewRootCmd() *cobra.Command {
 		Use:   "youber [url]",
 		Short: "YOUBER is a YouTube Live Stream Downloader",
 		Long:  `A command line tool to download YouTube live streams and mux them into MKV files.`,
-		Args:  cobra.ExactArgs(1),
+		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			url := args[0]
+			var url string
+			if len(args) > 0 {
+				url = args[0]
+			} else {
+				fmt.Print("Enter YouTube Live Stream URL: ")
+				fmt.Scanln(&url)
+				if url == "" {
+					return fmt.Errorf("URL cannot be empty")
+				}
+			}
 			if outputFlag == "" {
 				outputFlag = "output.mkv"
 			}
