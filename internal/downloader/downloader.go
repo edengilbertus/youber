@@ -8,16 +8,22 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"time"
 )
 
 type Downloader struct {
 	Workers    int
+	HTTPClient *http.Client
 	OnProgress func(id int, bytesWritten int64)
 }
 
-func NewDownloader(workers int) *Downloader {
+func NewDownloader(workers int, httpClient *http.Client) *Downloader {
+	if httpClient == nil {
+		httpClient = &http.Client{Timeout: 15 * time.Second}
+	}
 	return &Downloader{
-		Workers: workers,
+		Workers:    workers,
+		HTTPClient: httpClient,
 	}
 }
 
@@ -80,7 +86,7 @@ func (d *Downloader) downloadSegment(ctx context.Context, url, outputDir string,
 		}
 		req.Header.Set("User-Agent", "com.google.android.youtube/19.44.34 (Linux; U; Android 14; en_US; Pixel 8 Pro)")
 
-		resp, err := http.DefaultClient.Do(req)
+		resp, err := d.HTTPClient.Do(req)
 		if err != nil {
 			lastErr = err
 			continue // retry on network error

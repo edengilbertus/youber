@@ -512,10 +512,10 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 	}
 	defer stopPoller()
 
-	dVideo := downloader.NewDownloader(4)
+	dVideo := downloader.NewDownloader(4, c.HTTPClient)
 	var dAudio *downloader.Downloader
 	if isDASH {
-		dAudio = downloader.NewDownloader(4)
+		dAudio = downloader.NewDownloader(4, c.HTTPClient)
 	}
 
 	if prog != nil {
