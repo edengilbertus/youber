@@ -33,7 +33,7 @@ func CheckFFmpeg() error {
 	return nil
 }
 
-func ConcatSegments(segments []string, outputFile string) error {
+var ConcatSegments = func(segments []string, outputFile string) error {
 	listFile, err := os.CreateTemp("", "youber-concat-*.txt")
 	if err != nil {
 		return err

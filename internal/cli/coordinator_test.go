@@ -41,13 +41,14 @@ func (m *mockPlayer) GetPlayerResponse(ctx context.Context, videoID string) (*cl
 
 func TestCoordinator_Cleanup(t *testing.T) {
 	c := NewCoordinator()
-	
+	c.WorkspaceBaseDir = t.TempDir()
+
 	tempDir, err := c.setupWorkspace()
 	if err != nil {
 		t.Fatalf("Failed to setup workspace: %v", err)
 	}
 
-	// Verify tempDir is in current directory (i.e. starts with youber-tmp-)
+	// Verify tempDir is inside WorkspaceBaseDir and has the expected prefix.
 	if tempDir == "" || filepath.Base(tempDir)[:11] != "youber-tmp-" {
 		t.Errorf("Temp dir %s does not match expected prefix", tempDir)
 	}
@@ -56,7 +57,7 @@ func TestCoordinator_Cleanup(t *testing.T) {
 		t.Errorf("Temp dir was not created: %s", tempDir)
 	}
 
-	err = c.cleanup(tempDir, true) // Success = true, should delete
+	err = c.cleanup(tempDir, true) // success=true should delete
 	if err != nil {
 		t.Fatalf("Failed to cleanup workspace: %v", err)
 	}
@@ -68,13 +69,14 @@ func TestCoordinator_Cleanup(t *testing.T) {
 
 func TestCoordinator_Cleanup_Conditional(t *testing.T) {
 	c := NewCoordinator()
-	
+	c.WorkspaceBaseDir = t.TempDir()
+
 	tempDir, err := c.setupWorkspace()
 	if err != nil {
 		t.Fatalf("Failed to setup workspace: %v", err)
 	}
 
-	err = c.cleanup(tempDir, false) // Success = false, should keep
+	err = c.cleanup(tempDir, false) // success=false should keep
 	if err != nil {
 		t.Fatalf("Failed to cleanup workspace: %v", err)
 	}
@@ -82,9 +84,7 @@ func TestCoordinator_Cleanup_Conditional(t *testing.T) {
 	if _, err := os.Stat(tempDir); os.IsNotExist(err) {
 		t.Errorf("Temp dir was deleted after failed cleanup: %s", tempDir)
 	}
-
-	// Clean it up for real
-	os.RemoveAll(tempDir)
+	// t.TempDir() cleans up automatically; no explicit RemoveAll needed.
 }
 
 func TestCoordinator_WaitingLoop(t *testing.T) {
@@ -120,12 +120,13 @@ func TestCoordinator_WaitingLoop(t *testing.T) {
 	c.Player = mock
 	c.SkipDownload = true
 	c.PollInterval = 1 * time.Millisecond
-	
+	c.WorkspaceBaseDir = t.TempDir()
+
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 
 	url := "https://youtube.com/watch?v=scheduled"
-	
+
 	// We'll run and it should complete fast since PollInterval is 1ms
 	err := c.Coordinate(ctx, url, "output.mkv", "")
 	if err != nil {
@@ -162,7 +163,8 @@ func TestCoordinator_ErrorResilience(t *testing.T) {
 	c.Player = mock
 	c.SkipDownload = true
 	c.RetryInterval = 1 * time.Millisecond
-	
+	c.WorkspaceBaseDir = t.TempDir()
+
 	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
 	defer cancel()
 
@@ -194,7 +196,8 @@ func TestCoordinator_TerminalStatus(t *testing.T) {
 	c := NewCoordinator()
 	c.Player = mock
 	c.SkipDownload = true
-	
+	c.WorkspaceBaseDir = t.TempDir()
+
 	err := c.Coordinate(context.Background(), "https://youtube.com/watch?v=terminal", "output.mkv", "")
 	if err == nil {
 		t.Error("Expected error for terminal status, got nil")
@@ -224,8 +227,9 @@ func TestCoordinator_Muxing(t *testing.T) {
 	c := NewCoordinator()
 	c.Player = mock
 	c.SkipDownload = true
+	c.WorkspaceBaseDir = t.TempDir()
 
-	// Mock muxer
+	// Override the global mock for this test.
 	muxerCalled := false
 	originalConcat := muxer.ConcatSegments
 	defer func() { muxer.ConcatSegments = originalConcat }()
@@ -270,12 +274,13 @@ func TestCoordinator_DownloadSync(t *testing.T) {
 	c := NewCoordinator()
 	c.Player = mock
 	c.SkipDownload = true
+	c.WorkspaceBaseDir = t.TempDir()
 
 	ctx, cancel := context.WithCancel(context.Background())
-	
+
 	done := make(chan error)
 	go func() {
-		// This should block
+		// This should block until ctx is cancelled.
 		done <- c.Coordinate(ctx, "https://youtube.com/watch?v=sync", "output.mkv", "")
 	}()
 

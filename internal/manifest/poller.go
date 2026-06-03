@@ -3,17 +3,24 @@ package manifest
 import (
 	"io"
 	"net/http"
+	"sync"
 	"time"
 )
 
+// Poller repeatedly fetches an HLS manifest and calls OnUpdate with any newly
+// seen segments. It closes its Done() channel when #EXT-X-ENDLIST is detected.
 type Poller struct {
 	URL          string
 	Interval     time.Duration
 	OnUpdate     func(m *Manifest)
 	client       *http.Client
 	seenSegments map[string]bool
+	done         chan struct{}
+	doneOnce     sync.Once
 }
 
+// NewPoller creates a Poller that fetches the manifest at the given URL every
+// interval and calls onUpdate with a manifest containing only new segments.
 func NewPoller(url string, interval time.Duration, onUpdate func(m *Manifest)) *Poller {
 	return &Poller{
 		URL:          url,
@@ -21,16 +28,25 @@ func NewPoller(url string, interval time.Duration, onUpdate func(m *Manifest)) *
 		OnUpdate:     onUpdate,
 		client:       &http.Client{Timeout: 10 * time.Second},
 		seenSegments: make(map[string]bool),
+		done:         make(chan struct{}),
 	}
 }
 
+// Done returns a channel that is closed when the stream's #EXT-X-ENDLIST tag
+// is received, signalling that no more segments will be added.
+func (p *Poller) Done() <-chan struct{} {
+	return p.done
+}
+
+// Start begins the polling loop in a background goroutine and returns a stop
+// function. Call the returned function to stop the poller.
 func (p *Poller) Start() func() {
 	stop := make(chan struct{})
 	go func() {
 		ticker := time.NewTicker(p.Interval)
 		defer ticker.Stop()
 
-		// Initial poll
+		// Initial poll so we don't wait a full interval before first fetch.
 		p.poll()
 
 		for {
@@ -48,6 +64,8 @@ func (p *Poller) Start() func() {
 	}
 }
 
+// poll fetches the manifest once, calls OnUpdate with any new segments, and
+// closes the Done channel if the stream has ended.
 func (p *Poller) poll() {
 	resp, err := p.client.Get(p.URL)
 	if err != nil {
@@ -67,6 +85,7 @@ func (p *Poller) poll() {
 
 	newManifest := &Manifest{
 		Sequence: m.Sequence,
+		IsEnd:    m.IsEnd,
 	}
 
 	for _, s := range m.Segments {
@@ -78,5 +97,10 @@ func (p *Poller) poll() {
 
 	if len(newManifest.Segments) > 0 && p.OnUpdate != nil {
 		p.OnUpdate(newManifest)
+	}
+
+	// Signal stream end exactly once.
+	if m.IsEnd {
+		p.doneOnce.Do(func() { close(p.done) })
 	}
 }

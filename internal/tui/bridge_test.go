@@ -1,23 +1,28 @@
 package tui
 
 import (
-	tea "github.com/charmbracelet/bubbletea"
 	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
 )
 
 func TestProgressBridge(t *testing.T) {
-	m := NewModel()
-	program := tea.NewProgram(m)
+	// Run the program headlessly so prog.Send() has a reader for its channel.
+	program := tea.NewProgram(NewModel(), tea.WithInput(nil), tea.WithoutRenderer())
 
-	// Create the bridge
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		program.Run() //nolint:errcheck
+	}()
+
 	bridge := NewProgressBridge(program)
+	bridge.OnProgress(1) // must not block or panic
 
-	// Simulate downloader progress
-	bridge.OnProgress(1)
-
-	// We can't easily assert on the running program's internal state synchronously
-	// without adding hooks, but we can verify the bridge doesn't panic.
 	if bridge == nil {
 		t.Fatal("Expected bridge to not be nil")
 	}
+
+	program.Quit()
+	<-done
 }

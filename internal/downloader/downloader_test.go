@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 )
 
@@ -28,10 +29,10 @@ func TestDownloadSegments(t *testing.T) {
 		server.URL + "/seg2",
 	}
 
-	progressCount := 0
+	var progressCount atomic.Int32
 	d := NewDownloader(2) // 2 workers
 	d.OnProgress = func(id int) {
-		progressCount++
+		progressCount.Add(1)
 	}
 
 	err = d.DownloadSegments(urls, tempDir)
@@ -39,8 +40,8 @@ func TestDownloadSegments(t *testing.T) {
 		t.Fatalf("Expected no error, got %v", err)
 	}
 
-	if progressCount != len(urls) {
-		t.Errorf("Expected %d progress updates, got %d", len(urls), progressCount)
+	if int(progressCount.Load()) != len(urls) {
+		t.Errorf("Expected %d progress updates, got %d", len(urls), progressCount.Load())
 	}
 
 	for i := 0; i < len(urls); i++ {

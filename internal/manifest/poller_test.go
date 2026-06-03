@@ -63,3 +63,26 @@ http://example.com/seg2.ts`
 
 	stop()
 }
+
+func TestPoller_Done(t *testing.T) {
+	endManifest := `#EXTM3U
+#EXT-X-MEDIA-SEQUENCE:0
+http://example.com/seg0.ts
+#EXT-X-ENDLIST`
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(endManifest))
+	}))
+	defer server.Close()
+
+	p := NewPoller(server.URL, 10*time.Millisecond, nil)
+	stop := p.Start()
+	defer stop()
+
+	select {
+	case <-p.Done():
+		// Correct: Done closed when #EXT-X-ENDLIST detected.
+	case <-time.After(500 * time.Millisecond):
+		t.Fatal("Timeout waiting for poller to signal stream end via Done()")
+	}
+}

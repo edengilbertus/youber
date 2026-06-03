@@ -8,6 +8,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 )
 
+// AppState represents the current phase of the download pipeline.
 type AppState int
 
 const (
@@ -18,9 +19,14 @@ const (
 	StateError
 )
 
+// StateMsg transitions the model to a new AppState.
 type StateMsg AppState
+
+// ErrorMsg signals that an unrecoverable error has occurred.
 type ErrorMsg struct{ Err error }
-type ProgressMsg int // Number of segments downloaded
+
+// ProgressMsg carries the running count of downloaded segments.
+type ProgressMsg int
 
 var (
 	titleStyle = lipgloss.NewStyle().
@@ -39,6 +45,7 @@ var (
 			MarginBottom(1)
 )
 
+// Model is the Bubbletea model for the YOUBER TUI.
 type Model struct {
 	state    AppState
 	err      error
@@ -47,6 +54,7 @@ type Model struct {
 	segments int
 }
 
+// NewModel returns a Model in the initializing state.
 func NewModel() Model {
 	s := spinner.New()
 	s.Spinner = spinner.Dot
@@ -59,30 +67,26 @@ func NewModel() Model {
 	}
 }
 
+// Init starts the spinner ticker.
 func (m Model) Init() tea.Cmd {
 	return m.spinner.Tick
 }
 
+// Update handles incoming messages and returns the updated model.
+// The program lifecycle is controlled entirely by the Coordinator via
+// tea.Program.Quit(), so no message type here issues tea.Quit on its own.
+// This prevents send-to-stopped-program races.
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 
 	switch msg := msg.(type) {
-	case tea.KeyMsg:
-		switch msg.String() {
-		case "q", "ctrl+c", "esc":
-			return m, tea.Quit
-		}
 	case StateMsg:
 		m.state = AppState(msg)
-		if m.state == StateDone {
-			return m, tea.Quit
-		}
 	case ProgressMsg:
 		m.segments = int(msg)
 	case ErrorMsg:
 		m.err = msg.Err
 		m.state = StateError
-		return m, tea.Quit
 	case spinner.TickMsg:
 		var cmd tea.Cmd
 		m.spinner, cmd = m.spinner.Update(msg)
@@ -91,6 +95,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
+// View renders the current TUI state to a string.
 func (m Model) View() string {
 	s := titleStyle.Render("YOUBER") + "\n"
 
@@ -109,6 +114,8 @@ func (m Model) View() string {
 		s += fmt.Sprintf("%s %s", m.spinner.View(), statusStyle.Render("Muxing Video and Audio..."))
 	case StateDone:
 		s += statusStyle.Render("Download Complete!")
+	case StateError:
+		s += errorStyle.Render("Download failed.")
 	}
 	s += "\n"
 
