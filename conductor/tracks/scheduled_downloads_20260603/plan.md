@@ -1,7 +1,7 @@
 # Implementation Plan: Scheduled Downloads & Waiting Mode
 
 ## Phase 1: Scheduled Stream Detection
-- [ ] Task: Update PlayerResponse to parse scheduled status and time
+- [x] Task: Update PlayerResponse to parse scheduled status and time 888c37d
     - [ ] **Write Tests:** Provide a mock JSON for a scheduled stream and verify the status and scheduled start time are extracted correctly.
     - [ ] **Implement Feature:** Update `internal/client/player.go` to capture `status`, `reason`, and relevant time fields from `playabilityStatus`.
 - [ ] Task: Conductor - User Manual Verification 'Phase 1: Scheduled Stream Detection' (Protocol in workflow.md)
