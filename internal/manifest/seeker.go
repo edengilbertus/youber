@@ -62,6 +62,8 @@ func probeSegment(ctx context.Context, client *http.Client, url string) bool {
 		return false
 	}
 	req.Header.Set("Range", "bytes=0-0")
+	req.Header.Set("User-Agent", "com.google.android.youtube/19.44.34 (Linux; U; Android 14; en_US; Pixel 8 Pro)")
+	req.Header.Set("Origin", "https://www.youtube.com")
 
 	resp, err := client.Do(req)
 	if err != nil {
