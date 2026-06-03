@@ -1,6 +1,6 @@
 module github.com/edengilbert/youber
 
-go 1.24.2
+go 1.26.3
 
 require (
 	github.com/charmbracelet/bubbles v1.0.0
