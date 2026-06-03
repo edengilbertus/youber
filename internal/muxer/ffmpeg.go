@@ -77,8 +77,11 @@ var ConcatSegments = func(segments []string, outputFile string, metadata map[str
 }
 
 func MergeStreams(videoFile, audioFile, outputFile string, metadata map[string]string) error {
+	userAgent := "com.google.ios.youtube/20.03.02 (iPhone16,2; U; CPU iOS 18_2_1 like Mac OS X;)"
 	args := []string{
+		"-user_agent", userAgent,
 		"-i", videoFile,
+		"-user_agent", userAgent,
 		"-i", audioFile,
 		"-c", "copy",
 	}
