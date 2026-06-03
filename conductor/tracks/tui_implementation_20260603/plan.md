@@ -9,9 +9,9 @@
 - [x] Task: Conductor - User Manual Verification 'Phase 1: Core TUI Framework & Styling' (Protocol in workflow.md) (ce66ba7)
 
 ## Phase 2: Progress & State Integration
-- [~] Task: Integrate progress bar and spinner components
-    - [ ] **Write Tests:** Test formatting functions for progress text.
-    - [ ] **Implement Feature:** Add `progress.Model` and `spinner.Model` to the main TUI model.
+- [x] Task: Integrate progress bar and spinner components (c180cb3)
+    - [x] **Write Tests:** Test formatting functions for progress text.
+    - [x] **Implement Feature:** Add `progress.Model` and `spinner.Model` to the main TUI model.
 - [ ] Task: Wire downloader events to TUI messages
     - [ ] **Write Tests:** Ensure progress messages trigger model updates.
     - [ ] **Implement Feature:** Create a bridge between the downloader's `OnProgress` callback and Bubbletea's message loop (`tea.Send`).
