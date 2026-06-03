@@ -2,6 +2,8 @@ package tui
 
 import (
 	"fmt"
+	"github.com/charmbracelet/bubbles/progress"
+	"github.com/charmbracelet/bubbles/spinner"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 )
@@ -18,6 +20,7 @@ const (
 
 type StateMsg AppState
 type ErrorMsg struct{ Err error }
+type ProgressMsg int // Number of segments downloaded
 
 var (
 	titleStyle = lipgloss.NewStyle().
@@ -37,21 +40,32 @@ var (
 )
 
 type Model struct {
-	state AppState
-	err   error
+	state    AppState
+	err      error
+	spinner  spinner.Model
+	progress progress.Model
+	segments int
 }
 
 func NewModel() Model {
+	s := spinner.New()
+	s.Spinner = spinner.Dot
+	s.Style = lipgloss.NewStyle().Foreground(lipgloss.Color("205"))
+
 	return Model{
-		state: StateInitializing,
+		state:    StateInitializing,
+		spinner:  s,
+		progress: progress.New(progress.WithDefaultGradient()),
 	}
 }
 
 func (m Model) Init() tea.Cmd {
-	return nil
+	return m.spinner.Tick
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	var cmds []tea.Cmd
+
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		switch msg.String() {
@@ -63,12 +77,18 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		if m.state == StateDone {
 			return m, tea.Quit
 		}
+	case ProgressMsg:
+		m.segments = int(msg)
 	case ErrorMsg:
 		m.err = msg.Err
 		m.state = StateError
 		return m, tea.Quit
+	case spinner.TickMsg:
+		var cmd tea.Cmd
+		m.spinner, cmd = m.spinner.Update(msg)
+		cmds = append(cmds, cmd)
 	}
-	return m, nil
+	return m, tea.Batch(cmds...)
 }
 
 func (m Model) View() string {
@@ -81,11 +101,12 @@ func (m Model) View() string {
 
 	switch m.state {
 	case StateInitializing:
-		s += statusStyle.Render("Resolving Stream...")
+		s += fmt.Sprintf("%s %s", m.spinner.View(), statusStyle.Render("Resolving Stream..."))
 	case StateDownloading:
-		s += statusStyle.Render("Downloading...")
+		s += statusStyle.Render("Downloading...") + "\n"
+		s += formatProgress(m.segments)
 	case StateMuxing:
-		s += statusStyle.Render("Muxing Video and Audio...")
+		s += fmt.Sprintf("%s %s", m.spinner.View(), statusStyle.Render("Muxing Video and Audio..."))
 	case StateDone:
 		s += statusStyle.Render("Download Complete!")
 	}

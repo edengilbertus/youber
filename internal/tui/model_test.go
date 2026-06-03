@@ -19,6 +19,12 @@ func TestModelStateTransitions(t *testing.T) {
 		t.Errorf("Expected state to be StateDownloading, got %v", m.state)
 	}
 
+	next, _ = m.Update(ProgressMsg(5))
+	m = next.(Model)
+	if m.segments != 5 {
+		t.Errorf("Expected 5 segments downloaded, got %d", m.segments)
+	}
+
 	next, _ = m.Update(StateMsg(StateMuxing))
 	m = next.(Model)
 	if m.state != StateMuxing {
