@@ -12,15 +12,21 @@ import (
 type AppState int
 
 const (
-	StateInitializing AppState = iota
-	StateDownloading
-	StateMuxing
-	StateDone
-	StateError
+	StateInitializing AppState = iota // Resolving stream & API polling
+	StateWaiting                      // Stream offline; waiting for it to go live
+	StateDownloading                  // Actively downloading segments
+	StateMuxing                       // FFmpeg mux phase
+	StateDone                         // Finished successfully
+	StateError                        // Unrecoverable error
 )
 
 // StateMsg transitions the model to a new AppState.
+// Transitioning also clears any transient status subtitle.
 type StateMsg AppState
+
+// StatusMsg updates the status subtitle displayed under the current spinner.
+// It does not change the AppState.
+type StatusMsg string
 
 // ErrorMsg signals that an unrecoverable error has occurred.
 type ErrorMsg struct{ Err error }
@@ -37,24 +43,26 @@ var (
 			MarginBottom(1)
 
 	statusStyle = lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#04B575")).
-			MarginBottom(1)
+			Foreground(lipgloss.Color("#04B575"))
+
+	dimStyle = lipgloss.NewStyle().
+			Foreground(lipgloss.Color("#666666"))
 
 	errorStyle = lipgloss.NewStyle().
-			Foreground(lipgloss.Color("#FF0000")).
-			MarginBottom(1)
+			Foreground(lipgloss.Color("#FF4444"))
 )
 
 // Model is the Bubbletea model for the YOUBER TUI.
 type Model struct {
 	state    AppState
+	status   string // transient subtitle shown under spinner
 	err      error
 	spinner  spinner.Model
 	progress progress.Model
 	segments int
 }
 
-// NewModel returns a Model in the initializing state.
+// NewModel returns a Model in the StateInitializing state.
 func NewModel() Model {
 	s := spinner.New()
 	s.Spinner = spinner.Dot
@@ -82,6 +90,9 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case StateMsg:
 		m.state = AppState(msg)
+		m.status = "" // clear subtitle on state transition
+	case StatusMsg:
+		m.status = string(msg)
 	case ProgressMsg:
 		m.segments = int(msg)
 	case ErrorMsg:
@@ -106,18 +117,28 @@ func (m Model) View() string {
 
 	switch m.state {
 	case StateInitializing:
-		s += fmt.Sprintf("%s %s", m.spinner.View(), statusStyle.Render("Resolving Stream..."))
+		s += fmt.Sprintf("%s %s\n", m.spinner.View(), statusStyle.Render("Resolving stream…"))
+		if m.status != "" {
+			s += dimStyle.Render("  "+m.status) + "\n"
+		}
+	case StateWaiting:
+		s += fmt.Sprintf("%s %s\n", m.spinner.View(), statusStyle.Render("Waiting for stream to begin…"))
+		if m.status != "" {
+			s += dimStyle.Render("  "+m.status) + "\n"
+		}
 	case StateDownloading:
-		s += statusStyle.Render("Downloading...") + "\n"
+		s += statusStyle.Render("Downloading…") + "\n"
 		s += formatProgress(m.segments)
 	case StateMuxing:
-		s += fmt.Sprintf("%s %s", m.spinner.View(), statusStyle.Render("Muxing Video and Audio..."))
+		s += fmt.Sprintf("%s %s\n", m.spinner.View(), statusStyle.Render("Muxing…"))
 	case StateDone:
-		s += statusStyle.Render("Download Complete!")
+		s += statusStyle.Render("✓ Download complete!") + "\n"
+		if m.status != "" {
+			s += dimStyle.Render("  "+m.status) + "\n"
+		}
 	case StateError:
-		s += errorStyle.Render("Download failed.")
+		s += errorStyle.Render("Download failed.") + "\n"
 	}
-	s += "\n"
 
 	return s
 }

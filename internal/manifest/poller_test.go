@@ -86,3 +86,40 @@ http://example.com/seg0.ts
 		t.Fatal("Timeout waiting for poller to signal stream end via Done()")
 	}
 }
+
+func TestPoller_SeedSegments(t *testing.T) {
+	// Manifest always returns the same two segments.
+	body := `#EXTM3U
+#EXT-X-MEDIA-SEQUENCE:0
+http://example.com/seg0.ts
+http://example.com/seg1.ts`
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(body))
+	}))
+	defer server.Close()
+
+	delivered := make(chan string, 10)
+	p := NewPoller(server.URL, 10*time.Millisecond, func(m *Manifest) {
+		for _, s := range m.Segments {
+			delivered <- s
+		}
+	})
+
+	// Pre-seed with both segments — the poller must not report them again.
+	p.SeedSegments([]string{
+		"http://example.com/seg0.ts",
+		"http://example.com/seg1.ts",
+	})
+
+	stop := p.Start()
+	defer stop()
+
+	// Give the poller two poll intervals to fire; no segment should arrive.
+	select {
+	case seg := <-delivered:
+		t.Errorf("poller delivered seeded segment %q — expected no delivery", seg)
+	case <-time.After(100 * time.Millisecond):
+		// Correct: nothing delivered.
+	}
+}

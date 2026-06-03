@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"path/filepath"
 	"sync"
@@ -19,16 +20,19 @@ import (
 // Coordinator orchestrates the full YouTube live-stream download-and-mux pipeline.
 type Coordinator struct {
 	Player           client.InnertubeClient
+	HTTPClient       *http.Client  // used for manifest fetching and sq=0 seeking
 	PollInterval     time.Duration
 	RetryInterval    time.Duration
-	SkipDownload     bool   // For testing: skips actual HTTP segment downloads.
-	WorkspaceBaseDir string // Base directory for temp files; defaults to "." (CWD) if empty.
+	SkipDownload     bool   // skips actual HTTP segment downloads (for testing)
+	SkipSeek         bool   // skips sq=0 historical seek (for testing / CI)
+	WorkspaceBaseDir string // base directory for temp files; defaults to "." if empty
 }
 
 // NewCoordinator returns a Coordinator with production defaults.
 func NewCoordinator() *Coordinator {
 	return &Coordinator{
 		Player:        client.NewPlayerClient(""),
+		HTTPClient:    &http.Client{Timeout: 10 * time.Second},
 		PollInterval:  30 * time.Second,
 		RetryInterval: 10 * time.Second,
 	}
@@ -57,7 +61,7 @@ func (c *Coordinator) cleanup(tempDir string, success bool) error {
 	if success {
 		return os.RemoveAll(tempDir)
 	}
-	fmt.Printf("Muxing failed or incomplete. Temporary files preserved at: %s\n", tempDir)
+	fmt.Printf("Muxing failed or was incomplete. Temporary files preserved at: %s\n", tempDir)
 	return nil
 }
 
@@ -71,13 +75,28 @@ func isTTY() bool {
 }
 
 // Coordinate runs the full download-and-mux pipeline for the given YouTube URL.
+//
+// Pipeline stages:
+//  1. FFmpeg presence check (fast fail).
+//  2. Workspace setup.
+//  3. TUI starts (StateInitializing spinner visible from here on).
+//  4. Innertube API polling loop until stream is playable.
+//  5. Initial manifest fetch → sq=0 historical seek → seed poller.
+//  6. Concurrent segment download (StateDownloading).
+//  7. Block until stream ends naturally or user cancels.
+//  8. FFmpeg mux (StateMuxing).
+//  9. Cleanup on success.
 func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile string, preferredQuality string) error {
-	// 1. Fail fast if FFmpeg is not available.
+	// ── 1. Fast-fail checks ────────────────────────────────────────────────
 	if err := muxer.CheckFFmpeg(); err != nil {
 		return err
 	}
 
-	// 2. Create the temporary workspace for segment files.
+	videoID, err := client.ExtractVideoID(url)
+	if err != nil {
+		return err
+	}
+
 	tempDir, err := c.setupWorkspace()
 	if err != nil {
 		return err
@@ -85,67 +104,7 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 	success := false
 	defer func() { _ = c.cleanup(tempDir, success) }()
 
-	// 3. Extract the video ID from the provided URL.
-	videoID, err := client.ExtractVideoID(url)
-	if err != nil {
-		return err
-	}
-
-	// 4. Poll the Innertube API until the stream becomes playable.
-	//    These messages appear before the TUI starts, so plain fmt output is safe here.
-	var resp *client.PlayerResponse
-	for {
-		resp, err = c.Player.GetPlayerResponse(ctx, videoID)
-		if err != nil {
-			fmt.Fprintf(os.Stderr, "Network error: %v. Retrying in %v...\n", err, c.RetryInterval)
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(c.RetryInterval):
-				continue
-			}
-		}
-
-		if resp.PlayabilityStatus.Status == "OK" {
-			break
-		}
-
-		if resp.PlayabilityStatus.Status == "LIVE_STREAM_OFFLINE" {
-			fmt.Printf("Stream is offline: %s. Waiting...\n", resp.PlayabilityStatus.Reason)
-			select {
-			case <-ctx.Done():
-				return ctx.Err()
-			case <-time.After(c.PollInterval):
-				continue
-			}
-			continue
-		}
-
-		return fmt.Errorf("stream is not playable: %s (%s)",
-			resp.PlayabilityStatus.Status, resp.PlayabilityStatus.Reason)
-	}
-
-	// 5. Select the best matching video format.
-	var selectedFormat client.Format
-	if preferredQuality != "" {
-		selectedFormat = client.SelectFormatByQuality(resp.StreamingData.AdaptiveFormats, preferredQuality)
-	} else {
-		selectedFormat = client.SelectBestFormat(resp.StreamingData.AdaptiveFormats)
-	}
-
-	manifestURL := resp.StreamingData.HlsManifestUrl
-	if manifestURL == "" {
-		return fmt.Errorf("no HLS manifest URL found for video %s", videoID)
-	}
-	if selectedFormat.QualityLabel != "" {
-		fmt.Printf("Selected Quality: %s (%dx%d)\n",
-			selectedFormat.QualityLabel, selectedFormat.Width, selectedFormat.Height)
-	}
-
-	// 6. Start the TUI if stdout is an interactive terminal.
-	//    The TUI owns the display for the downloading and muxing phases.
-	//    The coordinator is the sole owner of the program lifecycle: it calls
-	//    prog.Quit() when done, so the model itself never issues tea.Quit.
+	// ── 2. TUI — start immediately so all subsequent phases are visible ────
 	var (
 		prog    *tea.Program
 		tuiDone chan struct{}
@@ -166,13 +125,18 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 		}()
 	}
 
-	// sendState delivers a TUI state message when the TUI is active.
+	// sendState transitions the TUI to a new phase.
 	sendState := func(state tui.AppState) {
 		if prog != nil {
 			prog.Send(tui.StateMsg(state))
 		}
 	}
-
+	// sendStatus updates the subtitle shown under the current spinner.
+	sendStatus := func(msg string) {
+		if prog != nil {
+			prog.Send(tui.StatusMsg(msg))
+		}
+	}
 	// logf prints to stdout only when the TUI is not running, to avoid
 	// corrupting the TUI's rendering.
 	logf := func(format string, args ...any) {
@@ -181,37 +145,173 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 		}
 	}
 
-	// 7. Create the concurrent segment downloader and wire up the progress bridge.
-	d := downloader.NewDownloader(4)
-	if prog != nil {
-		bridge := tui.NewProgressBridge(prog)
-		d.OnProgress = bridge.OnProgress
+	// ── 3. API polling loop — show spinner while waiting ──────────────────
+	sendState(tui.StateInitializing)
+
+	var resp *client.PlayerResponse
+	for {
+		resp, err = c.Player.GetPlayerResponse(ctx, videoID)
+		if err != nil {
+			msg := fmt.Sprintf("Network error: %v. Retrying in %v…", err, c.RetryInterval)
+			sendStatus(msg)
+			logf("%s\n", msg)
+
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(c.RetryInterval):
+				continue
+			}
+		}
+
+		switch resp.PlayabilityStatus.Status {
+		case "OK":
+			// Stream is live and ready — exit the loop.
+		case "LIVE_STREAM_OFFLINE":
+			reason := resp.PlayabilityStatus.Reason
+			sendState(tui.StateWaiting)
+			sendStatus(reason)
+			logf("Stream offline: %s. Retrying in %v…\n", reason, c.PollInterval)
+
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(c.PollInterval):
+				sendState(tui.StateInitializing)
+				continue
+			}
+		default:
+			return fmt.Errorf("stream is not playable: %s (%s)",
+				resp.PlayabilityStatus.Status, resp.PlayabilityStatus.Reason)
+		}
+		break
 	}
 
-	// 8. Set up the manifest poller.
-	//    mu guards segmentsList, which is written from the poller goroutine and
-	//    read from the main goroutine after the download phase completes.
+	// ── 4. Format selection ───────────────────────────────────────────────
+	var selectedFormat client.Format
+	if preferredQuality != "" {
+		selectedFormat = client.SelectFormatByQuality(resp.StreamingData.AdaptiveFormats, preferredQuality)
+	} else {
+		selectedFormat = client.SelectBestFormat(resp.StreamingData.AdaptiveFormats)
+	}
+
+	manifestURL := resp.StreamingData.HlsManifestUrl
+	if manifestURL == "" {
+		return fmt.Errorf("no HLS manifest URL found for video %s", videoID)
+	}
+
+	if selectedFormat.QualityLabel != "" {
+		qMsg := fmt.Sprintf("Quality: %s (%dx%d)", selectedFormat.QualityLabel, selectedFormat.Width, selectedFormat.Height)
+		sendStatus(qMsg)
+		logf("%s\n", qMsg)
+	}
+
+	// ── 5. Segment list (protected by mu) and downloader channel ──────────
+	//
+	// The segment list is written from two goroutines: the initial-feed goroutine
+	// (historical + first-manifest segments) and the poller callback.  mu guards
+	// both writers and the reader in the mux phase.
 	var (
 		mu           sync.Mutex
 		segmentsList []string
 	)
-	segmentsChan := make(chan downloader.Segment, 100)
+	httpClient := c.HTTPClient
+	if httpClient == nil {
+		httpClient = &http.Client{Timeout: 10 * time.Second}
+	}
 
+	// segmentsChan has a generous buffer; the initial-feed goroutine respects
+	// ctx so it won't block forever if the user cancels early.
+	segmentsChan := make(chan downloader.Segment, 256)
+
+	// ── 5a. Initial manifest fetch (needed for sq=0 seeker) ───────────────
+	var initialSegments []string
+	var firstSeq int
+
+	if !c.SkipSeek {
+		fetchCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+
+		if firstManifest, fetchErr := manifest.Fetch(fetchCtx, httpClient, manifestURL); fetchErr == nil {
+			firstSeq = firstManifest.Sequence
+			initialSegments = firstManifest.Segments
+		}
+		// If the fetch fails we silently skip seeking and let the poller take over.
+	}
+
+	// ── 5b. sq=0 historical seek ──────────────────────────────────────────
+	var historicalURLs []string
+	if !c.SkipSeek && len(initialSegments) > 0 && firstSeq > 0 {
+		sendStatus("Seeking from stream beginning (sq=0)…")
+		logf("Seeking historical segments from sq=0 to sq=%d…\n", firstSeq-1)
+
+		seekCtx, seekCancel := context.WithTimeout(ctx, 30*time.Second)
+		defer seekCancel()
+
+		historicalURLs = manifest.SeekFromStart(seekCtx, httpClient, initialSegments[0], firstSeq)
+		if len(historicalURLs) > 0 {
+			logf("Found %d historical segments before live window.\n", len(historicalURLs))
+		}
+	}
+
+	// ── 5c. Pre-populate segmentsList with all known segment paths ─────────
+	//
+	// Ordering: historical (0…H-1) → initial manifest (H…H+I-1) → live (H+I…)
+	// We pre-populate here under the mutex so the poller callback always sees
+	// the correct next ID via len(segmentsList).
+	mu.Lock()
+	for i := range historicalURLs {
+		id := i
+		segmentsList = append(segmentsList, filepath.Join(tempDir, fmt.Sprintf("seg%d.ts", id)))
+	}
+	offset := len(historicalURLs)
+	for i := range initialSegments {
+		id := offset + i
+		segmentsList = append(segmentsList, filepath.Join(tempDir, fmt.Sprintf("seg%d.ts", id)))
+	}
+	mu.Unlock()
+
+	// ── 5d. Feed historical + initial segments to the downloader (async) ───
+	go func() {
+		for i, u := range historicalURLs {
+			select {
+			case <-ctx.Done():
+				return
+			case segmentsChan <- downloader.Segment{ID: i, URL: u}:
+			}
+		}
+		for i, u := range initialSegments {
+			id := offset + i
+			select {
+			case <-ctx.Done():
+				return
+			case segmentsChan <- downloader.Segment{ID: id, URL: u}:
+			}
+		}
+	}()
+
+	// ── 5e. Start the poller — seeded so it won't re-report initial segs ──
 	poller := manifest.NewPoller(manifestURL, 2*time.Second, func(m *manifest.Manifest) {
 		mu.Lock()
 		defer mu.Unlock()
 		for _, sURL := range m.Segments {
 			id := len(segmentsList)
 			segmentsChan <- downloader.Segment{ID: id, URL: sURL}
-			filename := filepath.Join(tempDir, fmt.Sprintf("seg%d.ts", id))
-			segmentsList = append(segmentsList, filename)
+			segmentsList = append(segmentsList, filepath.Join(tempDir, fmt.Sprintf("seg%d.ts", id)))
 		}
 	})
+	poller.SeedSegments(initialSegments)
 
 	stopPoller := poller.Start()
 	defer stopPoller()
 
-	// 9. Start the segment downloader in the background.
+	// ── 6. Concurrent segment downloader ──────────────────────────────────
+	d := downloader.NewDownloader(4)
+	if prog != nil {
+		bridge := tui.NewProgressBridge(prog)
+		d.OnProgress = bridge.OnProgress
+	}
+
 	if !c.SkipDownload {
 		go func() {
 			if err := d.DownloadStream(ctx, segmentsChan, tempDir); err != nil {
@@ -220,20 +320,19 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 		}()
 	}
 
-	// 10. Signal TUI that downloading has begun, then block until the stream
-	//     ends naturally (poller sees #EXT-X-ENDLIST) or the user interrupts.
+	// ── 7. Wait for stream end or user cancellation ───────────────────────
 	sendState(tui.StateDownloading)
 
 	select {
 	case <-ctx.Done():
-		logf("\nDownload interrupted by user.\n")
+		logf("\nDownload interrupted.\n")
 	case <-poller.Done():
 		logf("\nStream ended naturally.\n")
 	}
 
-	// 11. Mux the collected segments into the output file.
+	// ── 8. Mux ────────────────────────────────────────────────────────────
 	sendState(tui.StateMuxing)
-	logf("Muxing segments...\n")
+	logf("Muxing segments…\n")
 
 	mu.Lock()
 	list := make([]string, len(segmentsList))
@@ -243,19 +342,18 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 	if err := muxer.ConcatSegments(list, outputFile); err != nil {
 		if prog != nil {
 			prog.Send(tui.ErrorMsg{Err: err})
-			// Give the TUI a moment to render the error before we quit it.
-			time.Sleep(500 * time.Millisecond)
+			time.Sleep(500 * time.Millisecond) // let TUI render the error
 		}
 		return fmt.Errorf("muxing failed: %w", err)
 	}
 
 	sendState(tui.StateDone)
-	// Give the TUI a moment to render the completion screen before we quit it.
+	sendStatus(fmt.Sprintf("Saved → %s", outputFile))
 	if prog != nil {
-		time.Sleep(500 * time.Millisecond)
+		time.Sleep(500 * time.Millisecond) // let TUI render completion
 	}
 
 	success = true
-	logf("Successfully saved to %s\n", outputFile)
+	logf("Saved to %s\n", outputFile)
 	return nil
 }

@@ -104,3 +104,13 @@ func (p *Poller) poll() {
 		p.doneOnce.Do(func() { close(p.done) })
 	}
 }
+
+// SeedSegments pre-populates the poller's seen-segment set with the given URLs
+// so that they are not reported as new on the first (or any subsequent) poll.
+// Call this before Start() to prevent double-delivery of segments that were
+// already fed to the downloader from an initial manifest fetch.
+func (p *Poller) SeedSegments(segments []string) {
+	for _, s := range segments {
+		p.seenSegments[s] = true
+	}
+}

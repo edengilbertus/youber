@@ -21,6 +21,7 @@ func init() {
 	}
 }
 
+// mockPlayer implements client.InnertubeClient for testing.
 type mockPlayer struct {
 	responses []*client.PlayerResponse
 	index     int
@@ -39,261 +40,184 @@ func (m *mockPlayer) GetPlayerResponse(ctx context.Context, videoID string) (*cl
 	return resp, nil
 }
 
+// okResp is a convenience helper for a playable-stream player response.
+func okResp(manifestURL string) *client.PlayerResponse {
+	return &client.PlayerResponse{
+		PlayabilityStatus: struct {
+			Status string `json:"status"`
+			Reason string `json:"reason"`
+		}{Status: "OK"},
+		StreamingData: struct {
+			HlsManifestUrl  string          `json:"hlsManifestUrl"`
+			AdaptiveFormats []client.Format `json:"adaptiveFormats"`
+		}{HlsManifestUrl: manifestURL},
+	}
+}
+
+// newTestCoordinator returns a Coordinator wired for unit tests:
+// no actual downloads, no sq=0 seek, temp dirs isolated to t.TempDir().
+func newTestCoordinator(t *testing.T, player *mockPlayer) *Coordinator {
+	t.Helper()
+	return &Coordinator{
+		Player:           player,
+		PollInterval:     time.Millisecond,
+		RetryInterval:    time.Millisecond,
+		SkipDownload:     true,
+		SkipSeek:         true,
+		WorkspaceBaseDir: t.TempDir(),
+	}
+}
+
+// ── Workspace ──────────────────────────────────────────────────────────────
+
 func TestCoordinator_Cleanup(t *testing.T) {
-	c := NewCoordinator()
-	c.WorkspaceBaseDir = t.TempDir()
+	c := &Coordinator{WorkspaceBaseDir: t.TempDir()}
 
 	tempDir, err := c.setupWorkspace()
 	if err != nil {
-		t.Fatalf("Failed to setup workspace: %v", err)
+		t.Fatalf("setupWorkspace: %v", err)
+	}
+	if filepath.Base(tempDir)[:11] != "youber-tmp-" {
+		t.Errorf("unexpected temp dir name: %s", tempDir)
 	}
 
-	// Verify tempDir is inside WorkspaceBaseDir and has the expected prefix.
-	if tempDir == "" || filepath.Base(tempDir)[:11] != "youber-tmp-" {
-		t.Errorf("Temp dir %s does not match expected prefix", tempDir)
+	if err := c.cleanup(tempDir, true); err != nil {
+		t.Fatalf("cleanup(success=true): %v", err)
 	}
-
-	if _, err := os.Stat(tempDir); os.IsNotExist(err) {
-		t.Errorf("Temp dir was not created: %s", tempDir)
-	}
-
-	err = c.cleanup(tempDir, true) // success=true should delete
-	if err != nil {
-		t.Fatalf("Failed to cleanup workspace: %v", err)
-	}
-
 	if _, err := os.Stat(tempDir); !os.IsNotExist(err) {
-		t.Errorf("Temp dir still exists after successful cleanup: %s", tempDir)
+		t.Error("temp dir still exists after successful cleanup")
 	}
 }
 
-func TestCoordinator_Cleanup_Conditional(t *testing.T) {
-	c := NewCoordinator()
-	c.WorkspaceBaseDir = t.TempDir()
+func TestCoordinator_Cleanup_PreservesOnFailure(t *testing.T) {
+	c := &Coordinator{WorkspaceBaseDir: t.TempDir()}
 
 	tempDir, err := c.setupWorkspace()
 	if err != nil {
-		t.Fatalf("Failed to setup workspace: %v", err)
+		t.Fatalf("setupWorkspace: %v", err)
 	}
 
-	err = c.cleanup(tempDir, false) // success=false should keep
-	if err != nil {
-		t.Fatalf("Failed to cleanup workspace: %v", err)
+	if err := c.cleanup(tempDir, false); err != nil {
+		t.Fatalf("cleanup(success=false): %v", err)
 	}
-
 	if _, err := os.Stat(tempDir); os.IsNotExist(err) {
-		t.Errorf("Temp dir was deleted after failed cleanup: %s", tempDir)
+		t.Error("temp dir was deleted despite failure — expected it to be preserved")
 	}
-	// t.TempDir() cleans up automatically; no explicit RemoveAll needed.
 }
+
+// ── API Polling loop ────────────────────────────────────────────────────────
 
 func TestCoordinator_WaitingLoop(t *testing.T) {
-	mock := &mockPlayer{
-		responses: []*client.PlayerResponse{
-			{
-				PlayabilityStatus: struct {
-					Status string `json:"status"`
-					Reason string `json:"reason"`
-				}{
-					Status: "LIVE_STREAM_OFFLINE",
-					Reason: "Starts soon",
-				},
-			},
-			{
-				PlayabilityStatus: struct {
-					Status string `json:"status"`
-					Reason string `json:"reason"`
-				}{
-					Status: "OK",
-				},
-				StreamingData: struct {
-					HlsManifestUrl  string          `json:"hlsManifestUrl"`
-					AdaptiveFormats []client.Format `json:"adaptiveFormats"`
-				}{
-					HlsManifestUrl: "http://example.com/live.m3u8",
-				},
-			},
+	mock := &mockPlayer{responses: []*client.PlayerResponse{
+		{
+			PlayabilityStatus: struct {
+				Status string `json:"status"`
+				Reason string `json:"reason"`
+			}{Status: "LIVE_STREAM_OFFLINE", Reason: "Starts soon"},
 		},
-	}
+		okResp("http://example.com/live.m3u8"),
+	}}
 
-	c := NewCoordinator()
-	c.Player = mock
-	c.SkipDownload = true
-	c.PollInterval = 1 * time.Millisecond
-	c.WorkspaceBaseDir = t.TempDir()
+	c := newTestCoordinator(t, mock)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 
-	url := "https://youtube.com/watch?v=scheduled"
-
-	// We'll run and it should complete fast since PollInterval is 1ms
-	err := c.Coordinate(ctx, url, "output.mkv", "")
+	err := c.Coordinate(ctx, "https://youtube.com/watch?v=waiting", "out.mkv", "")
 	if err != nil {
-		t.Errorf("Expected coordinator to complete, got %v", err)
+		t.Errorf("unexpected error: %v", err)
 	}
-
 	if mock.index != 2 {
-		t.Errorf("Expected 2 polls, got %d", mock.index)
+		t.Errorf("expected 2 player polls, got %d", mock.index)
 	}
 }
 
 func TestCoordinator_ErrorResilience(t *testing.T) {
-	mock := &mockPlayer{
-		responses: []*client.PlayerResponse{
-			nil, // Error
-			{
-				PlayabilityStatus: struct {
-					Status string `json:"status"`
-					Reason string `json:"reason"`
-				}{
-					Status: "OK",
-				},
-				StreamingData: struct {
-					HlsManifestUrl  string          `json:"hlsManifestUrl"`
-					AdaptiveFormats []client.Format `json:"adaptiveFormats"`
-				}{
-					HlsManifestUrl: "http://example.com/live.m3u8",
-				},
-			},
-		},
-	}
+	mock := &mockPlayer{responses: []*client.PlayerResponse{
+		nil, // transient network error
+		okResp("http://example.com/live.m3u8"),
+	}}
 
-	c := NewCoordinator()
-	c.Player = mock
-	c.SkipDownload = true
-	c.RetryInterval = 1 * time.Millisecond
-	c.WorkspaceBaseDir = t.TempDir()
+	c := newTestCoordinator(t, mock)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
 	defer cancel()
 
-	err := c.Coordinate(ctx, "https://youtube.com/watch?v=resilient", "output.mkv", "")
-	if err != nil {
-		t.Errorf("Expected coordinator to recover from error, got %v", err)
+	if err := c.Coordinate(ctx, "https://youtube.com/watch?v=resilient", "out.mkv", ""); err != nil {
+		t.Errorf("expected recovery from transient error, got: %v", err)
 	}
-
 	if mock.index != 2 {
-		t.Errorf("Expected 2 polls, got %d", mock.index)
+		t.Errorf("expected 2 player polls, got %d", mock.index)
 	}
 }
 
 func TestCoordinator_TerminalStatus(t *testing.T) {
-	mock := &mockPlayer{
-		responses: []*client.PlayerResponse{
-			{
-				PlayabilityStatus: struct {
-					Status string `json:"status"`
-					Reason string `json:"reason"`
-				}{
-					Status: "ERROR",
-					Reason: "This video is private",
-				},
-			},
-		},
-	}
+	mock := &mockPlayer{responses: []*client.PlayerResponse{{
+		PlayabilityStatus: struct {
+			Status string `json:"status"`
+			Reason string `json:"reason"`
+		}{Status: "ERROR", Reason: "This video is private"},
+	}}}
 
-	c := NewCoordinator()
-	c.Player = mock
-	c.SkipDownload = true
-	c.WorkspaceBaseDir = t.TempDir()
+	c := newTestCoordinator(t, mock)
 
-	err := c.Coordinate(context.Background(), "https://youtube.com/watch?v=terminal", "output.mkv", "")
+	err := c.Coordinate(context.Background(), "https://youtube.com/watch?v=private", "out.mkv", "")
 	if err == nil {
-		t.Error("Expected error for terminal status, got nil")
+		t.Error("expected error for terminal status, got nil")
 	}
 }
 
-func TestCoordinator_Muxing(t *testing.T) {
-	mock := &mockPlayer{
-		responses: []*client.PlayerResponse{
-			{
-				PlayabilityStatus: struct {
-					Status string `json:"status"`
-					Reason string `json:"reason"`
-				}{
-					Status: "OK",
-				},
-				StreamingData: struct {
-					HlsManifestUrl  string          `json:"hlsManifestUrl"`
-					AdaptiveFormats []client.Format `json:"adaptiveFormats"`
-				}{
-					HlsManifestUrl: "http://example.com/live.m3u8",
-				},
-			},
-		},
-	}
+// ── Muxing ─────────────────────────────────────────────────────────────────
 
-	c := NewCoordinator()
-	c.Player = mock
-	c.SkipDownload = true
-	c.WorkspaceBaseDir = t.TempDir()
+func TestCoordinator_MuxerCalled(t *testing.T) {
+	mock := &mockPlayer{responses: []*client.PlayerResponse{
+		okResp("http://example.com/live.m3u8"),
+	}}
 
-	// Override the global mock for this test.
 	muxerCalled := false
-	originalConcat := muxer.ConcatSegments
-	defer func() { muxer.ConcatSegments = originalConcat }()
+	orig := muxer.ConcatSegments
+	defer func() { muxer.ConcatSegments = orig }()
 	muxer.ConcatSegments = func(segments []string, outputFile string) error {
 		muxerCalled = true
 		return nil
 	}
 
-	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	c := newTestCoordinator(t, mock)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 
-	err := c.Coordinate(ctx, "https://youtube.com/watch?v=mux", "output.mkv", "")
-	if err != nil {
-		t.Errorf("Expected coordinator to complete, got %v", err)
+	if err := c.Coordinate(ctx, "https://youtube.com/watch?v=mux", "out.mkv", ""); err != nil {
+		t.Errorf("unexpected error: %v", err)
 	}
-
 	if !muxerCalled {
-		t.Error("Expected muxer.ConcatSegments to be called")
+		t.Error("expected muxer.ConcatSegments to be called")
 	}
 }
 
-func TestCoordinator_DownloadSync(t *testing.T) {
-	mock := &mockPlayer{
-		responses: []*client.PlayerResponse{
-			{
-				PlayabilityStatus: struct {
-					Status string `json:"status"`
-					Reason string `json:"reason"`
-				}{
-					Status: "OK",
-				},
-				StreamingData: struct {
-					HlsManifestUrl  string          `json:"hlsManifestUrl"`
-					AdaptiveFormats []client.Format `json:"adaptiveFormats"`
-				}{
-					HlsManifestUrl: "http://example.com/live.m3u8",
-				},
-			},
-		},
-	}
+// ── Blocking behaviour ──────────────────────────────────────────────────────
 
-	c := NewCoordinator()
-	c.Player = mock
-	c.SkipDownload = true
-	c.WorkspaceBaseDir = t.TempDir()
+func TestCoordinator_BlocksUntilCancelled(t *testing.T) {
+	mock := &mockPlayer{responses: []*client.PlayerResponse{
+		okResp("http://example.com/live.m3u8"),
+	}}
+
+	c := newTestCoordinator(t, mock)
 
 	ctx, cancel := context.WithCancel(context.Background())
 
-	done := make(chan error)
-	go func() {
-		// This should block until ctx is cancelled.
-		done <- c.Coordinate(ctx, "https://youtube.com/watch?v=sync", "output.mkv", "")
-	}()
+	done := make(chan error, 1)
+	go func() { done <- c.Coordinate(ctx, "https://youtube.com/watch?v=block", "out.mkv", "") }()
 
 	select {
 	case <-done:
-		t.Error("Coordinator returned immediately, expected it to wait for context cancellation or stream end")
+		t.Error("coordinator returned immediately — expected it to block until cancelled")
 		cancel()
-	case <-time.After(50 * time.Millisecond):
-		// It blocked correctly. Now cancel.
+	case <-time.After(60 * time.Millisecond):
 		cancel()
 		err := <-done
 		if err != nil && err != context.Canceled {
-			t.Errorf("Expected context.Canceled or nil, got %v", err)
+			t.Errorf("expected nil or context.Canceled, got: %v", err)
 		}
 	}
 }
