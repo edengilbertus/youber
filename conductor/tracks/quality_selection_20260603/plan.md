@@ -17,3 +17,6 @@
     - [ ] **Write Tests:** Verify coordinator passes quality preference to the client.
     - [ ] **Implement Feature:** Update `internal/cli/coordinator.go` to filter formats based on the flag.
 - [x] Task: Conductor - User Manual Verification 'Phase 2: CLI Integration' (Protocol in workflow.md) abdc53f
+
+## Phase: Review Fixes
+- [x] Task: Apply review suggestions 138ac07
