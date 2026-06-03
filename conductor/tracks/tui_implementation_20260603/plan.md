@@ -1,0 +1,18 @@
+# Implementation Plan: TUI Implementation (Charm.sh)
+
+## Phase 1: Core TUI Framework & Styling
+- [ ] Task: Conductor - Add Charm.sh dependencies
+    - [ ] Run `go get github.com/charmbracelet/bubbletea github.com/charmbracelet/bubbles github.com/charmbracelet/lipgloss`
+- [ ] Task: Implement basic Bubbletea model and styles
+    - [ ] **Write Tests:** Create simple assertions for state transitions (e.g., Init -> Downloading).
+    - [ ] **Implement Feature:** Define the `Model` struct, `Init`, `Update`, and `View` methods with basic Lipgloss styling.
+- [ ] Task: Conductor - User Manual Verification 'Phase 1: Core TUI Framework & Styling' (Protocol in workflow.md)
+
+## Phase 2: Progress & State Integration
+- [ ] Task: Integrate progress bar and spinner components
+    - [ ] **Write Tests:** Test formatting functions for progress text.
+    - [ ] **Implement Feature:** Add `progress.Model` and `spinner.Model` to the main TUI model.
+- [ ] Task: Wire downloader events to TUI messages
+    - [ ] **Write Tests:** Ensure progress messages trigger model updates.
+    - [ ] **Implement Feature:** Create a bridge between the downloader's `OnProgress` callback and Bubbletea's message loop (`tea.Send`).
+- [ ] Task: Conductor - User Manual Verification 'Phase 2: Progress & State Integration' (Protocol in workflow.md)
