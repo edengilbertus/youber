@@ -8,11 +8,11 @@
     - [ ] **Implement Feature:** Create the root `cobra.Command` in `cmd/root.go` and wire it to `main.go`.
 - [x] Task: Conductor - User Manual Verification 'Phase 1: CLI Framework Setup & Flag Parsing' (Protocol in workflow.md) 176987f
 
-## Phase 2: Orchestration & Cleanup
+## Phase 2: Orchestration & Cleanup [checkpoint: 23b748f]
 - [x] Task: Implement lifecycle coordinator b8c6e84
     - [ ] **Write Tests:** Verify coordinator creates temp dirs, runs steps, and cleans up on exit/error.
     - [ ] **Implement Feature:** Write an orchestrator that drives the Downloader, Poller, Muxer, and TUI in sequence.
 - [x] Task: Implement graceful cancellation (Ctrl+C) c9bd076
     - [ ] **Write Tests:** Verify context cancellation propagates to HTTP clients and goroutines.
     - [ ] **Implement Feature:** Use `signal.NotifyContext` to trigger cleanup and UI exit when interrupted.
-- [ ] Task: Conductor - User Manual Verification 'Phase 2: Orchestration & Cleanup' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 2: Orchestration & Cleanup' (Protocol in workflow.md) 23b748f
