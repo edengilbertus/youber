@@ -220,28 +220,61 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 			}
 			defer f.Close()
 
+			// 1. Get total file size using bytes=0-0 to prevent out-of-bounds 403s
+			sizeReq, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+			if err != nil {
+				return err
+			}
+			sizeReq.Header.Set("User-Agent", "com.google.android.youtube/19.44.34 (Linux; U; Android 14; en_US; Pixel 8 Pro)")
+			sizeReq.Header.Set("Range", "bytes=0-0")
+			
+			sizeResp, err := http.DefaultClient.Do(sizeReq)
+			if err != nil {
+				return err
+			}
+			sizeResp.Body.Close()
+			if sizeResp.StatusCode != http.StatusPartialContent {
+				return fmt.Errorf("size probe failed: HTTP %d", sizeResp.StatusCode)
+			}
+			
+			cr := sizeResp.Header.Get("Content-Range")
+			if cr == "" {
+				return fmt.Errorf("missing Content-Range header")
+			}
+			parts := strings.Split(cr, "/")
+			if len(parts) != 2 {
+				return fmt.Errorf("malformed Content-Range: %s", cr)
+			}
+			
+			var totalBytes int64
+			if _, err := fmt.Sscanf(parts[1], "%d", &totalBytes); err != nil {
+				return err
+			}
+
+			// 2. Download in strictly bounded chunks
 			offset := int64(0)
 			chunkSize := int64(10 * 1024 * 1024) // 10MB chunks
 
-			for {
+			for offset < totalBytes {
+				end := offset + chunkSize - 1
+				if end >= totalBytes {
+					end = totalBytes - 1
+				}
+
 				req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
 				if err != nil {
 					return err
 				}
 				req.Header.Set("User-Agent", "com.google.android.youtube/19.44.34 (Linux; U; Android 14; en_US; Pixel 8 Pro)")
-				req.Header.Set("Origin", "https://www.youtube.com")
-				req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", offset, offset+chunkSize-1))
+				req.Header.Set("Range", fmt.Sprintf("bytes=%d-%d", offset, end))
 
 				resp, err := http.DefaultClient.Do(req)
 				if err != nil {
 					return err
 				}
 
-				if resp.StatusCode != http.StatusPartialContent && resp.StatusCode != http.StatusOK {
+				if resp.StatusCode != http.StatusPartialContent {
 					resp.Body.Close()
-					if resp.StatusCode == http.StatusRequestedRangeNotSatisfiable { // 416
-						break
-					}
 					return fmt.Errorf("HTTP %d", resp.StatusCode)
 				}
 
@@ -251,9 +284,6 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 					return err
 				}
 
-				if n == 0 || n < chunkSize {
-					break
-				}
 				offset += n
 			}
 			return nil
