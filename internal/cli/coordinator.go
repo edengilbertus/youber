@@ -389,14 +389,25 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 	logf("Muxing segments…\n")
 
 	mu.Lock()
-	vList := make([]string, len(videoSegmentsList))
-	copy(vList, videoSegmentsList)
+	var vList []string
+	for _, s := range videoSegmentsList {
+		if _, err := os.Stat(s); err == nil {
+			vList = append(vList, s)
+		}
+	}
 	var aList []string
 	if isDASH {
-		aList = make([]string, len(audioSegmentsList))
-		copy(aList, audioSegmentsList)
+		for _, s := range audioSegmentsList {
+			if _, err := os.Stat(s); err == nil {
+				aList = append(aList, s)
+			}
+		}
 	}
 	mu.Unlock()
+
+	if len(vList) == 0 {
+		return fmt.Errorf("no video segments were successfully downloaded")
+	}
 
 	var finalVideoFile string
 	if isDASH {
