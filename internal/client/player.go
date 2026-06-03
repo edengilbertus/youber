@@ -21,12 +21,23 @@ type PlayerClient struct {
 	HTTPClient *http.Client
 }
 
+type Format struct {
+	Itag         int    `json:"itag"`
+	MimeType     string `json:"mimeType"`
+	Bitrate      int    `json:"bitrate"`
+	Width        int    `json:"width"`
+	Height       int    `json:"height"`
+	QualityLabel string `json:"qualityLabel"`
+	FPS          int    `json:"fps"`
+}
+
 type PlayerResponse struct {
 	PlayabilityStatus struct {
 		Status string `json:"status"`
 	} `json:"playabilityStatus"`
 	StreamingData struct {
-		HlsManifestUrl string `json:"hlsManifestUrl"`
+		HlsManifestUrl  string   `json:"hlsManifestUrl"`
+		AdaptiveFormats []Format `json:"adaptiveFormats"`
 	} `json:"streamingData"`
 }
 
