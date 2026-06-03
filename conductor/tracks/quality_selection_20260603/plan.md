@@ -13,7 +13,7 @@
 - [x] Task: Add quality flag to root command a34b2ce
     - [ ] **Write Tests:** Verify `--quality` flag is parsed correctly.
     - [ ] **Implement Feature:** Update `cmd/root.go` to include the flag and pass it to the coordinator.
-- [ ] Task: Update Coordinator to use selected quality
+- [x] Task: Update Coordinator to use selected quality fa799fa
     - [ ] **Write Tests:** Verify coordinator passes quality preference to the client.
     - [ ] **Implement Feature:** Update `internal/cli/coordinator.go` to filter formats based on the flag.
 - [ ] Task: Conductor - User Manual Verification 'Phase 2: CLI Integration' (Protocol in workflow.md)
