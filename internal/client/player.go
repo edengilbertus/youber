@@ -10,14 +10,10 @@ import (
 	"strings"
 )
 
-const (
-	InnertubeAPIURL = "https://www.youtube.com"
-	TVHTML5ClientName = "TVHTML5"
-	TVHTML5ClientVersion = "7.20240717.17.00"
-)
+const InnertubeAPIURL = "https://www.youtube.com"
 
 type PlayerClient struct {
-	BaseURL string
+	BaseURL    string
 	HTTPClient *http.Client
 }
 
@@ -52,7 +48,7 @@ func NewPlayerClient(baseURL string) *PlayerClient {
 		baseURL = InnertubeAPIURL
 	}
 	return &PlayerClient{
-		BaseURL: baseURL,
+		BaseURL:    baseURL,
 		HTTPClient: &http.Client{},
 	}
 }
@@ -61,17 +57,60 @@ type InnertubeClient interface {
 	GetPlayerResponse(ctx context.Context, videoID string) (*PlayerResponse, error)
 }
 
-func (c *PlayerClient) GetPlayerResponse(ctx context.Context, videoID string) (*PlayerResponse, error) {
+type clientConfig struct {
+	name          string
+	id            string
+	version       string
+	deviceMake    string
+	deviceModel   string
+	osName        string
+	osVersion     string
+	userAgent     string
+}
+
+var clients = []clientConfig{
+	{
+		name:          "IOS",
+		id:            "5",
+		version:       "20.03.02",
+		deviceMake:    "Apple",
+		deviceModel:   "iPhone16,2",
+		osName:        "iPhone",
+		osVersion:     "18.2.1.22C161",
+		userAgent:     "com.google.ios.youtube/20.03.02 (iPhone16,2; U; CPU iOS 18_2_1 like Mac OS X;)",
+	},
+	{
+		name:          "ANDROID",
+		id:            "3", // Android is typically 3
+		version:       "19.44.34",
+		deviceMake:    "Google",
+		deviceModel:   "Pixel 8 Pro",
+		osName:        "Android",
+		osVersion:     "14",
+		userAgent:     "com.google.android.youtube/19.44.34 (Linux; U; Android 14; en_US; Pixel 8 Pro)",
+	},
+}
+
+func (c *PlayerClient) tryClient(ctx context.Context, videoID string, cfg clientConfig) (*PlayerResponse, error) {
 	url := fmt.Sprintf("%s/youtubei/v1/player", c.BaseURL)
-	
+
 	payload := map[string]interface{}{
 		"context": map[string]interface{}{
 			"client": map[string]interface{}{
-				"clientName": TVHTML5ClientName,
-				"clientVersion": TVHTML5ClientVersion,
+				"clientName":    cfg.name,
+				"clientVersion": cfg.version,
+				"deviceMake":    cfg.deviceMake,
+				"deviceModel":   cfg.deviceModel,
+				"osName":        cfg.osName,
+				"osVersion":     cfg.osVersion,
+				"userAgent":     cfg.userAgent,
+				"hl":            "en",
+				"gl":            "US",
 			},
 		},
-		"videoId": videoID,
+		"videoId":        videoID,
+		"contentCheckOk": true,
+		"racyCheckOk":    true,
 	}
 
 	body, err := json.Marshal(payload)
@@ -83,7 +122,13 @@ func (c *PlayerClient) GetPlayerResponse(ctx context.Context, videoID string) (*
 	if err != nil {
 		return nil, err
 	}
+
 	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("User-Agent", cfg.userAgent)
+	req.Header.Set("X-Youtube-Client-Name", cfg.id)
+	req.Header.Set("X-Youtube-Client-Version", cfg.version)
+	req.Header.Set("Origin", "https://www.youtube.com")
+	req.Header.Set("X-Goog-Api-Format-Version", "2")
 
 	resp, err := c.HTTPClient.Do(req)
 	if err != nil {
@@ -101,6 +146,33 @@ func (c *PlayerClient) GetPlayerResponse(ctx context.Context, videoID string) (*
 	}
 
 	return &playerResp, nil
+}
+
+func (c *PlayerClient) GetPlayerResponse(ctx context.Context, videoID string) (*PlayerResponse, error) {
+	var lastErr error
+	var lastResp *PlayerResponse
+
+	for _, cfg := range clients {
+		resp, err := c.tryClient(ctx, videoID, cfg)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		
+		lastResp = resp
+		if resp.PlayabilityStatus.Status == "OK" {
+			return resp, nil
+		}
+		// If it's not OK (e.g., LOGIN_REQUIRED), we loop to try the fallback client.
+	}
+
+	// If all clients failed with a non-OK status but no actual network errors occurred,
+	// return the last response so the coordinator can read the PlayabilityStatus reason.
+	if lastResp != nil {
+		return lastResp, nil
+	}
+
+	return nil, fmt.Errorf("all client attempts failed: %v", lastErr)
 }
 
 func ExtractVideoID(rawURL string) (string, error) {
