@@ -72,31 +72,50 @@ func (d *Downloader) DownloadStream(ctx context.Context, segments <-chan Segment
 }
 
 func (d *Downloader) downloadSegment(ctx context.Context, url, outputDir string, id int) error {
-	req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
-	if err != nil {
-		return err
-	}
+	var lastErr error
+	for attempt := 0; attempt < 3; attempt++ {
+		req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+		if err != nil {
+			return err
+		}
 
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			lastErr = err
+			continue // retry on network error
+		}
 
-	if resp.StatusCode != http.StatusOK {
-		return fmt.Errorf("failed to download segment %d: status %d", id, resp.StatusCode)
-	}
+		if resp.StatusCode != http.StatusOK {
+			resp.Body.Close()
+			lastErr = fmt.Errorf("failed to download segment %d: status %d", id, resp.StatusCode)
+			if resp.StatusCode >= 400 && resp.StatusCode < 500 {
+				// 4xx errors (like 404) are usually fatal (segment evicted), so don't retry
+				break
+			}
+			continue
+		}
 
-	filename := filepath.Join(outputDir, fmt.Sprintf("seg%d.ts", id))
-	file, err := os.Create(filename)
-	if err != nil {
-		return err
-	}
-	defer file.Close()
+		filename := filepath.Join(outputDir, fmt.Sprintf("seg%d.ts", id))
+		file, err := os.Create(filename)
+		if err != nil {
+			resp.Body.Close()
+			return err
+		}
 
-	bytesWritten, err := io.Copy(file, resp.Body)
-	if err == nil && d.OnProgress != nil {
-		d.OnProgress(id, bytesWritten)
+		bytesWritten, err := io.Copy(file, resp.Body)
+		resp.Body.Close()
+		
+		if err != nil {
+			file.Close()
+			lastErr = err
+			continue // retry on partial download/copy error
+		}
+		
+		file.Close()
+		if d.OnProgress != nil {
+			d.OnProgress(id, bytesWritten)
+		}
+		return nil
 	}
-	return err
+	return lastErr
 }
