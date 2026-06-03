@@ -14,6 +14,7 @@ import (
 var (
 	outputFlag  string
 	qualityFlag string
+	forceFlag   bool
 )
 
 func NewRootCmd() *cobra.Command {
@@ -28,6 +29,15 @@ func NewRootCmd() *cobra.Command {
 				outputFlag = "output.mkv"
 			}
 			
+			if _, err := os.Stat(outputFlag); err == nil && !forceFlag {
+				fmt.Printf("File '%s' already exists. Overwrite? [y/N]: ", outputFlag)
+				var response string
+				fmt.Scanln(&response)
+				if response != "y" && response != "Y" && response != "yes" && response != "Yes" {
+					return fmt.Errorf("aborted by user")
+				}
+			}
+
 			coordinator := cli.NewCoordinator()
 			return coordinator.Coordinate(cmd.Context(), url, outputFlag, qualityFlag)
 		},
@@ -35,6 +45,7 @@ func NewRootCmd() *cobra.Command {
 
 	rootCmd.PersistentFlags().StringVarP(&outputFlag, "output", "o", "", "output file path")
 	rootCmd.PersistentFlags().StringVarP(&qualityFlag, "quality", "q", "", "preferred quality (e.g., 1080p, 720p); falls back to highest if not found")
+	rootCmd.PersistentFlags().BoolVarP(&forceFlag, "force", "f", false, "force overwrite if output file exists")
 
 	return rootCmd
 }
