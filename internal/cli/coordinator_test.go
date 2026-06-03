@@ -88,6 +88,7 @@ func TestCoordinator_WaitingLoop(t *testing.T) {
 
 	c := NewCoordinator()
 	c.Player = mock
+	c.SkipDownload = true
 	c.PollInterval = 1 * time.Millisecond
 	
 	ctx, cancel := context.WithCancel(context.Background())
@@ -129,6 +130,7 @@ func TestCoordinator_ErrorResilience(t *testing.T) {
 
 	c := NewCoordinator()
 	c.Player = mock
+	c.SkipDownload = true
 	c.RetryInterval = 1 * time.Millisecond
 	
 	ctx, cancel := context.WithCancel(context.Background())
@@ -161,6 +163,7 @@ func TestCoordinator_TerminalStatus(t *testing.T) {
 
 	c := NewCoordinator()
 	c.Player = mock
+	c.SkipDownload = true
 	
 	err := c.Coordinate(context.Background(), "https://youtube.com/watch?v=terminal", "output.mkv", "")
 	if err == nil {

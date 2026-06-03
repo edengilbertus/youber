@@ -17,6 +17,7 @@ type Coordinator struct {
 	Player        client.InnertubeClient
 	PollInterval  time.Duration
 	RetryInterval time.Duration
+	SkipDownload  bool // For testing
 }
 
 func NewCoordinator() *Coordinator {
@@ -24,6 +25,7 @@ func NewCoordinator() *Coordinator {
 		Player:        client.NewPlayerClient(""),
 		PollInterval:  30 * time.Second,
 		RetryInterval: 10 * time.Second,
+		SkipDownload:  false,
 	}
 }
 
@@ -132,11 +134,13 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 	// 7. Start Downloader in background
 	// Note: In a full implementation, we would wait for d.DownloadStream to complete
 	// or for the context to be cancelled.
-	go func() {
-		if err := d.DownloadStream(ctx, segmentsChan, tempDir); err != nil {
-			fmt.Fprintf(os.Stderr, "Download error: %v\n", err)
-		}
-	}()
+	if !c.SkipDownload {
+		go func() {
+			if err := d.DownloadStream(ctx, segmentsChan, tempDir); err != nil {
+				fmt.Fprintf(os.Stderr, "Download error: %v\n", err)
+			}
+		}()
+	}
 	fmt.Printf("Downloading %s to %s via %s (manifest: %s)\n", url, outputFile, tempDir, manifestURL)
 	
 	return nil
