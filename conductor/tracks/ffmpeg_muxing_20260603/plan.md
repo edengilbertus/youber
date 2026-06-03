@@ -17,3 +17,6 @@
     - [x] **Write Tests:** Verify handling of non-zero FFmpeg exit codes.
     - [x] **Implement Feature:** Capture stderr from FFmpeg and report meaningful errors to the user.
 - [x] Task: Conductor - User Manual Verification 'Phase 2: Multi-Stream Muxing & Robustness' (Protocol in workflow.md) (d68c41d)
+
+## Phase: Review Fixes
+- [x] Task: Apply review suggestions (53a5b99)
