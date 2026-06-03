@@ -10,9 +10,9 @@
 - [x] Task: Conductor - User Manual Verification 'Phase 1: FFmpeg Integration & Basic Muxing' (Protocol in workflow.md) (c4f8c9f)
 
 ## Phase 2: Multi-Stream Muxing & Robustness
-- [ ] Task: Implement audio/video merging
-    - [ ] **Write Tests:** Verify arguments for merging separate tracks.
-    - [ ] **Implement Feature:** Logic to map separate audio and video inputs into one MKV.
+- [x] Task: Implement audio/video merging (3b5f3ef)
+    - [x] **Write Tests:** Verify arguments for merging separate tracks.
+    - [x] **Implement Feature:** Logic to map separate audio and video inputs into one MKV.
 - [ ] Task: Implement muxing error handling & reporting
     - [ ] **Write Tests:** Verify handling of non-zero FFmpeg exit codes.
     - [ ] **Implement Feature:** Capture stderr from FFmpeg and report meaningful errors to the user.
