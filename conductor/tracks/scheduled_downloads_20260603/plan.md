@@ -10,7 +10,7 @@
 - [x] Task: Implement polling wait loop in Coordinator 125d6fb
     - [ ] **Write Tests:** Mock a sequence of client responses: 'scheduled' -> 'scheduled' -> 'live' and verify the coordinator waits and then proceeds.
     - [ ] **Implement Feature:** Add logic in `internal/cli/coordinator.go` to loop with a 30-second delay if the stream is scheduled, printing countdown logs.
-- [ ] Task: Implement error resilience and cancellation
+- [x] Task: Implement error resilience and cancellation 6f963d5
     - [ ] **Write Tests:** Mock transient network errors and verify retry logic. Mock a 'cancelled' status and verify graceful exit.
     - [ ] **Implement Feature:** Add retry backoff for network errors and check for terminal statuses in the polling loop.
 - [ ] Task: Conductor - User Manual Verification 'Phase 2: Waiting Loop & Orchestration' (Protocol in workflow.md)
