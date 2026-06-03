@@ -1,12 +1,12 @@
 # Implementation Plan: CLI Command Wiring & Orchestration
 
-## Phase 1: CLI Framework Setup & Flag Parsing
+## Phase 1: CLI Framework Setup & Flag Parsing [checkpoint: 176987f]
 - [x] Task: Conductor - Add Cobra dependencies dc2853b
     - [ ] Run `go get github.com/spf13/cobra`
 - [x] Task: Implement Root Command ea7189a
     - [ ] **Write Tests:** Verify flags (e.g. `--output`) and positional args (URL) are parsed correctly.
     - [ ] **Implement Feature:** Create the root `cobra.Command` in `cmd/root.go` and wire it to `main.go`.
-- [ ] Task: Conductor - User Manual Verification 'Phase 1: CLI Framework Setup & Flag Parsing' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 1: CLI Framework Setup & Flag Parsing' (Protocol in workflow.md) 176987f
 
 ## Phase 2: Orchestration & Cleanup
 - [ ] Task: Implement lifecycle coordinator
