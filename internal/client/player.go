@@ -73,6 +73,16 @@ type clientConfig struct {
 
 var clients = []clientConfig{
 	{
+		name:          "ANDROID",
+		id:            "3",
+		version:       "19.44.34",
+		deviceMake:    "Google",
+		deviceModel:   "Pixel 8 Pro",
+		osName:        "Android",
+		osVersion:     "14",
+		userAgent:     "com.google.android.youtube/19.44.34 (Linux; U; Android 14; en_US; Pixel 8 Pro)",
+	},
+	{
 		name:          "IOS",
 		id:            "5",
 		version:       "20.03.02",
@@ -81,16 +91,6 @@ var clients = []clientConfig{
 		osName:        "iPhone",
 		osVersion:     "18.2.1.22C161",
 		userAgent:     "com.google.ios.youtube/20.03.02 (iPhone16,2; U; CPU iOS 18_2_1 like Mac OS X;)",
-	},
-	{
-		name:          "ANDROID",
-		id:            "3", // Android is typically 3
-		version:       "19.44.34",
-		deviceMake:    "Google",
-		deviceModel:   "Pixel 8 Pro",
-		osName:        "Android",
-		osVersion:     "14",
-		userAgent:     "com.google.android.youtube/19.44.34 (Linux; U; Android 14; en_US; Pixel 8 Pro)",
 	},
 }
 

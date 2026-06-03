@@ -218,7 +218,7 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 			if err != nil {
 				return err
 			}
-			req.Header.Set("User-Agent", "com.google.ios.youtube/20.03.02 (iPhone16,2; U; CPU iOS 18_2_1 like Mac OS X;)")
+			req.Header.Set("User-Agent", "com.google.android.youtube/19.44.34 (Linux; U; Android 14; en_US; Pixel 8 Pro)")
 			req.Header.Set("Origin", "https://www.youtube.com")
 			
 			resp, err := http.DefaultClient.Do(req)

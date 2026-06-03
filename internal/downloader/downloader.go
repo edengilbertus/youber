@@ -78,7 +78,7 @@ func (d *Downloader) downloadSegment(ctx context.Context, url, outputDir string,
 		if err != nil {
 			return err
 		}
-		req.Header.Set("User-Agent", "com.google.ios.youtube/20.03.02 (iPhone16,2; U; CPU iOS 18_2_1 like Mac OS X;)")
+		req.Header.Set("User-Agent", "com.google.android.youtube/19.44.34 (Linux; U; Android 14; en_US; Pixel 8 Pro)")
 
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
