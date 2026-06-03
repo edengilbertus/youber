@@ -12,8 +12,8 @@
     - [ ] **Implement Feature:** Update `Coordinate` to wait for a signal from the Poller (indicating stream end) or `ctx.Done()`.
 - [x] Task: Conductor - User Manual Verification 'Phase 2: Download Synchronization' (Protocol in workflow.md) 97a130b
 
-## Phase 3: Final Muxing Execution
+## Phase 3: Final Muxing Execution [checkpoint: 0d0a5d2]
 - [x] Task: Trigger FFmpeg muxing upon completion 3c47c0d
     - [ ] **Write Tests:** Mock `muxer.ConcatSegments` to verify it is called with the correct list of files after synchronization.
     - [ ] **Implement Feature:** Add a call to `muxer.ConcatSegments` in `Coordinate` after the download wait block, passing the collected segment list.
-- [ ] Task: Conductor - User Manual Verification 'Phase 3: Final Muxing Execution' (Protocol in workflow.md)
+- [x] Task: Conductor - User Manual Verification 'Phase 3: Final Muxing Execution' (Protocol in workflow.md) 0d0a5d2
