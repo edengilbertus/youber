@@ -4,7 +4,7 @@ This file tracks all major tracks for the project. Each track has its own detail
 
 ---
 
-- [ ] **Track: FFmpeg Muxing Implementation**
+- [x] **Track: FFmpeg Muxing Implementation**
   *Link: [./tracks/ffmpeg_muxing_20260603/](./tracks/ffmpeg_muxing_20260603/)*
 
 
