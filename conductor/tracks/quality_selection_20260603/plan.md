@@ -1,7 +1,7 @@
 # Implementation Plan: Quality Selection
 
 ## Phase 1: Format Parsing & Selection Logic
-- [ ] Task: Update PlayerResponse to include formats
+- [x] Task: Update PlayerResponse to include formats 68fa696
     - [ ] **Write Tests:** Verify parsing of `adaptiveFormats` from a sample JSON.
     - [ ] **Implement Feature:** Update `internal/client/player.go` with necessary structs.
 - [ ] Task: Implement format selection utility
