@@ -1,7 +1,7 @@
 # Implementation Plan: UI Polish and Resilience
 
 ## Phase 1: TUI Enhancements
-- [~] Task: Add progress bars with speed & ETA
+- [x] Task: Add progress bars with speed & ETA 4faedd2
     - [ ] **Write Tests:** Add tests for progress bar formatting and rate calculation in `tui` package.
     - [ ] **Implement Feature:** Update `tui.Model` to track byte counts and calculate download speed and ETA based on `product-guidelines.md`.
 
