@@ -66,8 +66,7 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 
 	// 4. Setup Downloader
 	d := downloader.NewDownloader(4)
-	_ = d // Temporarily ignore unused error to allow build
-
+	
 	// 5. Setup Poller
 	segmentsChan := make(chan downloader.Segment, 100)
 	var segmentsList []string
@@ -85,7 +84,14 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 	stopPoller := poller.Start()
 	defer stopPoller()
 
-	// 7. Start Downloader (this is a simplified version, it should probably run until context is done or stream ends)
+	// 7. Start Downloader in background
+	// Note: In a full implementation, we would wait for d.DownloadStream to complete
+	// or for the context to be cancelled.
+	go func() {
+		if err := d.DownloadStream(ctx, segmentsChan, tempDir); err != nil {
+			fmt.Fprintf(os.Stderr, "Download error: %v\n", err)
+		}
+	}()
 	fmt.Printf("Downloading %s to %s via %s (manifest: %s)\n", url, outputFile, tempDir, manifestURL)
 	
 	return nil
