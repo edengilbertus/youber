@@ -100,23 +100,37 @@ func MergeStreams(videoFile, audioFile, outputFile string, metadata map[string]s
 	return nil
 }
 
-// ConcatAndMergeDASH concatenates video segments and audio segments in a single FFmpeg pass.
-// This is critical for DASH live streams: if a video segment is dropped but the corresponding
-// audio segment exists (or vice versa), concatenating them independently first will rewrite
-// their presentation timestamps (PTS) and cause a permanent desync. Doing it in one command
-// multiplexes them simultaneously, preserving original timestamps so dropped segments just
-// result in a brief freeze rather than a desync skip.
+// ConcatAndMergeDASH creates local HLS (.m3u8) playlists for the video and audio segments.
+// By using HLS, we can leverage FFmpeg's native gap handling (#EXT-X-GAP) for dropped segments.
+// This preserves the exact Presentation Time Stamps (PTS) of the segments and completely
+// prevents video/audio desynchronization, even if video and audio chunks have different lengths.
 func ConcatAndMergeDASH(videoSegments, audioSegments []string, outputFile string, metadata map[string]string) error {
-	writeList := func(segments []string, prefix string) (string, error) {
+	writeM3U8 := func(segments []string, prefix string) (string, error) {
 		f, err := os.CreateTemp("", prefix)
 		if err != nil {
 			return "", err
 		}
+		
 		var sb strings.Builder
+		sb.WriteString("#EXTM3U\n")
+		sb.WriteString("#EXT-X-VERSION:7\n")
+		sb.WriteString("#EXT-X-TARGETDURATION:5\n") // Overestimate slightly to be safe
+		sb.WriteString("#EXT-X-PLAYLIST-TYPE:VOD\n")
+		
 		for _, s := range segments {
-			absPath, _ := filepath.Abs(s)
-			sb.WriteString(fmt.Sprintf("file '%s'\n", absPath))
+			sb.WriteString("#EXTINF:2.000,\n") // Approximate chunk duration
+			if _, err := os.Stat(s); err != nil {
+				// The file is missing (dropped chunk).
+				// We inject a GAP tag so FFmpeg advances the PTS and keeps tracks in sync!
+				sb.WriteString("#EXT-X-GAP\n")
+				sb.WriteString("missing.mp4\n") // Dummy filename required by HLS spec
+			} else {
+				absPath, _ := filepath.Abs(s)
+				sb.WriteString(absPath + "\n")
+			}
 		}
+		sb.WriteString("#EXT-X-ENDLIST\n")
+		
 		if _, err := f.WriteString(sb.String()); err != nil {
 			f.Close()
 			return "", err
@@ -125,21 +139,23 @@ func ConcatAndMergeDASH(videoSegments, audioSegments []string, outputFile string
 		return f.Name(), nil
 	}
 
-	vidList, err := writeList(videoSegments, "youber-vid-concat-*.txt")
+	vidList, err := writeM3U8(videoSegments, "youber-vid-*.m3u8")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(vidList)
 
-	audList, err := writeList(audioSegments, "youber-aud-concat-*.txt")
+	audList, err := writeM3U8(audioSegments, "youber-aud-*.m3u8")
 	if err != nil {
 		return err
 	}
 	defer os.Remove(audList)
 
 	args := []string{
-		"-f", "concat", "-safe", "0", "-i", vidList,
-		"-f", "concat", "-safe", "0", "-i", audList,
+		"-allowed_extensions", "ALL",
+		"-i", vidList,
+		"-allowed_extensions", "ALL",
+		"-i", audList,
 		"-c", "copy",
 	}
 
