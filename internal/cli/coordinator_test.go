@@ -37,7 +37,7 @@ func TestCoordinator_ContextCancellation(t *testing.T) {
 	done := make(chan error)
 	go func() {
 		// We use a dummy URL that will likely fail or take time
-		done <- c.Coordinate(ctx, "https://youtube.com/watch?v=123", "output.mkv")
+		done <- c.Coordinate(ctx, "https://youtube.com/watch?v=123", "output.mkv", "")
 	}()
 
 	// Cancel after a short delay

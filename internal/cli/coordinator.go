@@ -34,7 +34,7 @@ func (c *Coordinator) cleanup(tempDir string) error {
 	return os.RemoveAll(tempDir)
 }
 
-func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile string) error {
+func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile string, preferredQuality string) error {
 	// 1. Check FFmpeg
 	if err := muxer.CheckFFmpeg(); err != nil {
 		return err
@@ -59,9 +59,22 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 		return fmt.Errorf("failed to get player response: %w", err)
 	}
 
+	var selectedFormat client.Format
+	if preferredQuality != "" {
+		selectedFormat = client.SelectFormatByQuality(resp.StreamingData.AdaptiveFormats, preferredQuality)
+	} else {
+		selectedFormat = client.SelectBestFormat(resp.StreamingData.AdaptiveFormats)
+	}
+
 	manifestURL := resp.StreamingData.HlsManifestUrl
+	// Note: In a real HLS scenario, we might need to use the selectedFormat's URL
+	// if it's not a master playlist. For now, we're sticking to the spec's manifest flow.
 	if manifestURL == "" {
 		return fmt.Errorf("no HLS manifest URL found for video %s", videoID)
+	}
+
+	if selectedFormat.QualityLabel != "" {
+		fmt.Printf("Selected Quality: %s (%dx%d)\n", selectedFormat.QualityLabel, selectedFormat.Width, selectedFormat.Height)
 	}
 
 	// 4. Setup Downloader
