@@ -10,7 +10,7 @@
 - [x] Task: Conductor - User Manual Verification 'Phase 1: Format Parsing & Selection Logic' (Protocol in workflow.md) ee802c1
 
 ## Phase 2: CLI Integration
-- [ ] Task: Add quality flag to root command
+- [x] Task: Add quality flag to root command a34b2ce
     - [ ] **Write Tests:** Verify `--quality` flag is parsed correctly.
     - [ ] **Implement Feature:** Update `cmd/root.go` to include the flag and pass it to the coordinator.
 - [ ] Task: Update Coordinator to use selected quality
