@@ -1,0 +1,18 @@
+# Implementation Plan: CLI Command Wiring & Orchestration
+
+## Phase 1: CLI Framework Setup & Flag Parsing
+- [ ] Task: Conductor - Add Cobra dependencies
+    - [ ] Run `go get github.com/spf13/cobra`
+- [ ] Task: Implement Root Command
+    - [ ] **Write Tests:** Verify flags (e.g. `--output`) and positional args (URL) are parsed correctly.
+    - [ ] **Implement Feature:** Create the root `cobra.Command` in `cmd/root.go` and wire it to `main.go`.
+- [ ] Task: Conductor - User Manual Verification 'Phase 1: CLI Framework Setup & Flag Parsing' (Protocol in workflow.md)
+
+## Phase 2: Orchestration & Cleanup
+- [ ] Task: Implement lifecycle coordinator
+    - [ ] **Write Tests:** Verify coordinator creates temp dirs, runs steps, and cleans up on exit/error.
+    - [ ] **Implement Feature:** Write an orchestrator that drives the Downloader, Poller, Muxer, and TUI in sequence.
+- [ ] Task: Implement graceful cancellation (Ctrl+C)
+    - [ ] **Write Tests:** Verify context cancellation propagates to HTTP clients and goroutines.
+    - [ ] **Implement Feature:** Use `signal.NotifyContext` to trigger cleanup and UI exit when interrupted.
+- [ ] Task: Conductor - User Manual Verification 'Phase 2: Orchestration & Cleanup' (Protocol in workflow.md)
