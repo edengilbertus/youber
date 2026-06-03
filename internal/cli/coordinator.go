@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -239,6 +240,7 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 			
 			cr := sizeResp.Header.Get("Content-Range")
 			if cr == "" {
+				log.Printf("size probe failed: missing Content-Range header")
 				return fmt.Errorf("missing Content-Range header")
 			}
 			parts := strings.Split(cr, "/")
@@ -253,7 +255,7 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 
 			// 2. Download in strictly bounded chunks
 			offset := int64(0)
-			chunkSize := int64(10 * 1024 * 1024) // 10MB chunks
+			chunkSize := int64(5 * 1024 * 1024) // 5MB chunks to respect Google CDN limits on high-bitrate tracks
 
 			for offset < totalBytes {
 				end := offset + chunkSize - 1
@@ -275,6 +277,7 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 
 				if resp.StatusCode != http.StatusPartialContent {
 					resp.Body.Close()
+					log.Printf("Chunk failed: Range bytes=%d-%d, Status: %d", offset, end, resp.StatusCode)
 					return fmt.Errorf("HTTP %d", resp.StatusCode)
 				}
 
