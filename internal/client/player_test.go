@@ -94,6 +94,39 @@ func TestGetPlayerResponse_WithFormats(t *testing.T) {
 	}
 }
 
+func TestGetPlayerResponse_Scheduled(t *testing.T) {
+	mockResponse := `{
+		"playabilityStatus": {
+			"status": "LIVE_STREAM_OFFLINE",
+			"reason": "This live stream will begin in 2 hours."
+		},
+		"videoDetails": {
+			"videoId": "test_video_id",
+			"title": "Scheduled Stream",
+			"isLive": true
+		}
+	}`
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+		w.Write([]byte(mockResponse))
+	}))
+	defer server.Close()
+
+	c := NewPlayerClient(server.URL)
+	resp, err := c.GetPlayerResponse(context.Background(), "test_video_id")
+	if err != nil {
+		t.Fatalf("Expected no error, got %v", err)
+	}
+
+	if resp.PlayabilityStatus.Status != "LIVE_STREAM_OFFLINE" {
+		t.Errorf("Expected status LIVE_STREAM_OFFLINE, got %s", resp.PlayabilityStatus.Status)
+	}
+
+	if resp.VideoDetails.Title != "Scheduled Stream" {
+		t.Errorf("Expected title 'Scheduled Stream', got %s", resp.VideoDetails.Title)
+	}
+}
+
 func TestNewPlayerClient(t *testing.T) {
 	c := NewPlayerClient("")
 	if c.BaseURL != InnertubeAPIURL {

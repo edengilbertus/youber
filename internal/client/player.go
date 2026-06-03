@@ -34,11 +34,17 @@ type Format struct {
 type PlayerResponse struct {
 	PlayabilityStatus struct {
 		Status string `json:"status"`
+		Reason string `json:"reason"`
 	} `json:"playabilityStatus"`
 	StreamingData struct {
 		HlsManifestUrl  string   `json:"hlsManifestUrl"`
 		AdaptiveFormats []Format `json:"adaptiveFormats"`
 	} `json:"streamingData"`
+	VideoDetails struct {
+		VideoID string `json:"videoId"`
+		Title   string `json:"title"`
+		IsLive  bool   `json:"isLive"`
+	} `json:"videoDetails"`
 }
 
 func NewPlayerClient(baseURL string) *PlayerClient {
