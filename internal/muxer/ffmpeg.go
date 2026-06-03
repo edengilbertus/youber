@@ -157,6 +157,8 @@ func ConcatAndMergeDASH(videoSegments, audioSegments []string, outputFile string
 		"-allowed_extensions", "ALL",
 		"-i", audList,
 		"-c", "copy",
+		"-copyts",
+		"-avoid_negative_ts", "make_zero",
 	}
 
 	for k, v := range metadata {
