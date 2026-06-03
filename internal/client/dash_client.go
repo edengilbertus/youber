@@ -6,11 +6,11 @@ import (
 	"strings"
 )
 
-// SelectBestDASHBaseURL picks the highest-quality video-only adaptive format
-// and returns its base URL with the &sq= param stripped (DASHStream will add it).
-func SelectBestDASHBaseURL(formats []Format, preferredQuality string) string {
+// SelectBestDASHVideo picks the highest-quality video-only adaptive format
+// and returns its base URL (with &sq= stripped) and its current sequence number.
+func SelectBestDASHVideo(formats []Format, preferredQuality string) (string, int) {
 	if len(formats) == 0 {
-		return ""
+		return "", 0
 	}
 
 	var videoFormats []Format
@@ -23,29 +23,66 @@ func SelectBestDASHBaseURL(formats []Format, preferredQuality string) string {
 		videoFormats = formats
 	}
 
+	var bestURL string
 	if preferredQuality != "" {
 		for _, f := range videoFormats {
 			if f.QualityLabel == preferredQuality && f.URL != "" {
-				return stripSQParam(f.URL)
+				bestURL = f.URL
+				break
 			}
 		}
 	}
 
-	best := videoFormats[0]
-	for _, f := range videoFormats[1:] {
+	if bestURL == "" {
+		best := videoFormats[0]
+		for _, f := range videoFormats[1:] {
+			if f.Bitrate > best.Bitrate && f.URL != "" {
+				best = f
+			}
+		}
+		bestURL = best.URL
+	}
+
+	if bestURL == "" {
+		return "", 0
+	}
+	
+	seq := ExtractSequenceNumber(bestURL)
+	return stripSQParam(bestURL), seq
+}
+
+// SelectBestDASHAudio picks the highest-quality audio-only adaptive format
+// and returns its base URL (with &sq= stripped) and its current sequence number.
+func SelectBestDASHAudio(formats []Format) (string, int) {
+	if len(formats) == 0 {
+		return "", 0
+	}
+
+	var audioFormats []Format
+	for _, f := range formats {
+		if strings.HasPrefix(f.MimeType, "audio/") {
+			audioFormats = append(audioFormats, f)
+		}
+	}
+	if len(audioFormats) == 0 {
+		return "", 0
+	}
+
+	best := audioFormats[0]
+	for _, f := range audioFormats[1:] {
 		if f.Bitrate > best.Bitrate && f.URL != "" {
 			best = f
 		}
 	}
 
 	if best.URL == "" {
-		return ""
+		return "", 0
 	}
-	return stripSQParam(best.URL)
+	
+	seq := ExtractSequenceNumber(best.URL)
+	return stripSQParam(best.URL), seq
 }
 
-// ExtractSequenceNumber reads the &sq=N query parameter from a YouTube
-// videoplayback URL and returns N. Returns 0 if the param is absent or malformed.
 func ExtractSequenceNumber(rawURL string) int {
 	u, err := url.Parse(rawURL)
 	if err != nil {
@@ -62,7 +99,6 @@ func ExtractSequenceNumber(rawURL string) int {
 	return n
 }
 
-// stripSQParam removes &sq=N from a URL so DASHStream can inject its own values.
 func stripSQParam(rawURL string) string {
 	u, err := url.Parse(rawURL)
 	if err != nil {
