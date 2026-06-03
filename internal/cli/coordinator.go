@@ -17,6 +17,10 @@ import (
 	"github.com/edengilbert/youber/internal/tui"
 )
 
+// Coordinator manages the end-to-end download pipeline for a YouTube stream.
+// It initializes the player client, orchestrates manifest fetching and polling,
+// manages the downloader worker pools, handles Bubble Tea TUI state, and
+// invokes FFmpeg to mux the final media files.
 type Coordinator struct {
 	Player           client.InnertubeClient
 	HTTPClient       *http.Client
@@ -27,6 +31,7 @@ type Coordinator struct {
 	WorkspaceBaseDir string
 }
 
+// NewCoordinator creates a Coordinator with default polling intervals and a default HTTP client.
 func NewCoordinator() *Coordinator {
 	return &Coordinator{
 		Player:        client.NewPlayerClient(""),
@@ -67,6 +72,10 @@ func isTTY() bool {
 	return (fi.Mode() & os.ModeCharDevice) != 0
 }
 
+// Coordinate starts the pipeline for the given URL.
+// It dynamically chooses between HLS and DASH downloading strategies based on
+// the stream's available formats, boots up the Bubble Tea TUI, and blocks
+// until the stream ends or is aborted, writing the muxed output to outputFile.
 func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile string, preferredQuality string) error {
 	if err := muxer.CheckFFmpeg(); err != nil {
 		return err

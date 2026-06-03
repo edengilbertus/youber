@@ -63,6 +63,9 @@ type DASHPoller struct {
 	doneOnce    sync.Once
 }
 
+// NewDASHPoller creates a new poller that probes for DASH segments starting at startSeq.
+// It fires onUpdate for every successfully discovered segment, and closes its Done
+// channel when it encounters maxMisses consecutive HTTP errors.
 func NewDASHPoller(baseURL string, startSeq int, interval time.Duration, onUpdate func(url string)) *DASHPoller {
 	return &DASHPoller{
 		BaseURL:    baseURL,
