@@ -11,7 +11,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-var outputFlag string
+var (
+	outputFlag  string
+	qualityFlag string
+)
 
 func NewRootCmd() *cobra.Command {
 	rootCmd := &cobra.Command{
@@ -26,11 +29,12 @@ func NewRootCmd() *cobra.Command {
 			}
 			
 			coordinator := cli.NewCoordinator()
-			return coordinator.Coordinate(cmd.Context(), url, outputFlag)
+			return coordinator.Coordinate(cmd.Context(), url, outputFlag, qualityFlag)
 		},
 	}
 
 	rootCmd.PersistentFlags().StringVarP(&outputFlag, "output", "o", "", "output file path")
+	rootCmd.PersistentFlags().StringVarP(&qualityFlag, "quality", "q", "", "preferred quality (e.g., 1080p, 720p)")
 
 	return rootCmd
 }
