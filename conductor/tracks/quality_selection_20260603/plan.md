@@ -1,0 +1,19 @@
+# Implementation Plan: Quality Selection
+
+## Phase 1: Format Parsing & Selection Logic
+- [ ] Task: Update PlayerResponse to include formats
+    - [ ] **Write Tests:** Verify parsing of `adaptiveFormats` from a sample JSON.
+    - [ ] **Implement Feature:** Update `internal/client/player.go` with necessary structs.
+- [ ] Task: Implement format selection utility
+    - [ ] **Write Tests:** Verify selecting best format or specific resolution from a list.
+    - [ ] **Implement Feature:** Create `internal/client/formats.go` with selection logic.
+- [ ] Task: Conductor - User Manual Verification 'Phase 1: Format Parsing & Selection Logic' (Protocol in workflow.md)
+
+## Phase 2: CLI Integration
+- [ ] Task: Add quality flag to root command
+    - [ ] **Write Tests:** Verify `--quality` flag is parsed correctly.
+    - [ ] **Implement Feature:** Update `cmd/root.go` to include the flag and pass it to the coordinator.
+- [ ] Task: Update Coordinator to use selected quality
+    - [ ] **Write Tests:** Verify coordinator passes quality preference to the client.
+    - [ ] **Implement Feature:** Update `internal/cli/coordinator.go` to filter formats based on the flag.
+- [ ] Task: Conductor - User Manual Verification 'Phase 2: CLI Integration' (Protocol in workflow.md)
