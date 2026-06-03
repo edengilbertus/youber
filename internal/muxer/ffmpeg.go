@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -42,7 +43,11 @@ var ConcatSegments = func(segments []string, outputFile string) error {
 
 	var sb strings.Builder
 	for _, s := range segments {
-		sb.WriteString(fmt.Sprintf("file '%s'\n", s))
+		absPath, err := filepath.Abs(s)
+		if err != nil {
+			absPath = s
+		}
+		sb.WriteString(fmt.Sprintf("file '%s'\n", absPath))
 	}
 
 	if _, err := listFile.WriteString(sb.String()); err != nil {
