@@ -2,6 +2,7 @@ package client
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -39,7 +40,7 @@ func NewPlayerClient(baseURL string) *PlayerClient {
 	}
 }
 
-func (c *PlayerClient) GetPlayerResponse(videoID string) (*PlayerResponse, error) {
+func (c *PlayerClient) GetPlayerResponse(ctx context.Context, videoID string) (*PlayerResponse, error) {
 	url := fmt.Sprintf("%s/youtubei/v1/player", c.BaseURL)
 	
 	payload := map[string]interface{}{
@@ -57,7 +58,7 @@ func (c *PlayerClient) GetPlayerResponse(videoID string) (*PlayerResponse, error
 		return nil, err
 	}
 
-	req, err := http.NewRequest("POST", url, bytes.NewBuffer(body))
+	req, err := http.NewRequestWithContext(ctx, "POST", url, bytes.NewBuffer(body))
 	if err != nil {
 		return nil, err
 	}

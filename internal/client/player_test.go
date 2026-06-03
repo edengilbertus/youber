@@ -1,6 +1,7 @@
 package client
 
 import (
+	"context"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -18,7 +19,7 @@ func TestGetPlayerResponse(t *testing.T) {
 	defer server.Close()
 
 	c := NewPlayerClient(server.URL)
-	resp, err := c.GetPlayerResponse("test_video_id")
+	resp, err := c.GetPlayerResponse(context.Background(), "test_video_id")
 	if err != nil {
 		t.Fatalf("Expected no error, got %v", err)
 	}
@@ -35,7 +36,7 @@ func TestGetPlayerResponse_Error(t *testing.T) {
 	defer server.Close()
 
 	c := NewPlayerClient(server.URL)
-	_, err := c.GetPlayerResponse("test_video_id")
+	_, err := c.GetPlayerResponse(context.Background(), "test_video_id")
 	if err == nil {
 		t.Fatal("Expected error, got nil")
 	}

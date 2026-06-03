@@ -54,7 +54,7 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 	}
 
 	player := client.NewPlayerClient("")
-	resp, err := player.GetPlayerResponse(videoID)
+	resp, err := player.GetPlayerResponse(ctx, videoID)
 	if err != nil {
 		return fmt.Errorf("failed to get player response: %w", err)
 	}
