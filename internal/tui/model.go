@@ -110,6 +110,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
+
 // View renders the current TUI state to a string.
 func (m Model) View() string {
 	s := titleStyle.Render("YOUBER") + "\n"
