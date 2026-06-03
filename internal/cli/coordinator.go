@@ -3,6 +3,7 @@ package cli
 import (
 	"context"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -210,8 +211,36 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 
 	if !resp.VideoDetails.IsLive {
 		sendState(tui.StateDownloading)
-		logf("Downloading and merging VOD…\n")
+		logf("Downloading VOD streams…\n")
 		
+		downloadFile := func(url, dest string) error {
+			req, err := http.NewRequestWithContext(ctx, "GET", url, nil)
+			if err != nil {
+				return err
+			}
+			req.Header.Set("User-Agent", "com.google.ios.youtube/20.03.02 (iPhone16,2; U; CPU iOS 18_2_1 like Mac OS X;)")
+			req.Header.Set("Origin", "https://www.youtube.com")
+			
+			resp, err := http.DefaultClient.Do(req)
+			if err != nil {
+				return err
+			}
+			defer resp.Body.Close()
+			
+			if resp.StatusCode != http.StatusOK {
+				return fmt.Errorf("HTTP %d", resp.StatusCode)
+			}
+			
+			f, err := os.Create(dest)
+			if err != nil {
+				return err
+			}
+			defer f.Close()
+			
+			_, err = io.Copy(f, resp.Body)
+			return err
+		}
+
 		metadata := map[string]string{
 			"title":       resp.VideoDetails.Title,
 			"artist":      resp.VideoDetails.Author,
@@ -220,14 +249,32 @@ func (c *Coordinator) Coordinate(ctx context.Context, url string, outputFile str
 		
 		var err error
 		if isDASH {
-			err = muxer.MergeStreams(dashVideoBaseURL, dashAudioBaseURL, outputFile, metadata)
+			vFile := filepath.Join(tempDir, "vod_video.mp4")
+			aFile := filepath.Join(tempDir, "vod_audio.mp4")
+			
+			logf("Downloading video track…\n")
+			if err = downloadFile(dashVideoBaseURL, vFile); err != nil {
+				return fmt.Errorf("video download failed: %w", err)
+			}
+			
+			logf("Downloading audio track…\n")
+			if err = downloadFile(dashAudioBaseURL, aFile); err != nil {
+				return fmt.Errorf("audio download failed: %w", err)
+			}
+			
+			sendState(tui.StateMuxing)
+			err = muxer.MergeStreams(vFile, aFile, outputFile, metadata)
 		} else {
-			// Single file download via ffmpeg copy
-			err = muxer.MergeStreams(manifestURL, manifestURL, outputFile, metadata) // Audio and Video are same file
+			file := filepath.Join(tempDir, "vod_combined.mp4")
+			if err = downloadFile(manifestURL, file); err != nil {
+				return fmt.Errorf("stream download failed: %w", err)
+			}
+			sendState(tui.StateMuxing)
+			err = muxer.MergeStreams(file, file, outputFile, metadata) 
 		}
 		
 		if err != nil {
-			return fmt.Errorf("failed to download VOD: %w", err)
+			return fmt.Errorf("failed to process VOD: %w", err)
 		}
 		
 		sendState(tui.StateDone)
