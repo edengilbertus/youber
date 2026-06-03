@@ -9,7 +9,7 @@
 - [x] Task: Conductor - User Manual Verification 'Phase 1: CLI Framework Setup & Flag Parsing' (Protocol in workflow.md) 176987f
 
 ## Phase 2: Orchestration & Cleanup
-- [ ] Task: Implement lifecycle coordinator
+- [x] Task: Implement lifecycle coordinator b8c6e84
     - [ ] **Write Tests:** Verify coordinator creates temp dirs, runs steps, and cleans up on exit/error.
     - [ ] **Implement Feature:** Write an orchestrator that drives the Downloader, Poller, Muxer, and TUI in sequence.
 - [ ] Task: Implement graceful cancellation (Ctrl+C)
