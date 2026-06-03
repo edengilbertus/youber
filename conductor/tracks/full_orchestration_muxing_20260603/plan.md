@@ -7,7 +7,7 @@
 - [x] Task: Conductor - User Manual Verification 'Phase 1: Workspace Management Updates' (Protocol in workflow.md) d4cd21f
 
 ## Phase 2: Download Synchronization
-- [ ] Task: Synchronize Coordinator with Poller and Context
+- [x] Task: Synchronize Coordinator with Poller and Context 56497c0
     - [ ] **Write Tests:** Mock EOF and Context Cancellation, verifying the coordinator waits and then proceeds to the next steps.
     - [ ] **Implement Feature:** Update `Coordinate` to wait for a signal from the Poller (indicating stream end) or `ctx.Done()`.
 - [ ] Task: Conductor - User Manual Verification 'Phase 2: Download Synchronization' (Protocol in workflow.md)
